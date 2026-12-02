@@ -1,0 +1,552 @@
+import * as THREE from 'three';
+import { OrbitControls } from '../vendor/three/controls/OrbitControls.js';
+import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
+import { buildFlat, buildHome, buildImported } from './environment.js';
+import { H1Rig, loadRobotAsset, loadWeights } from './robot.js';
+import { PhysY } from './physy.js';
+
+const $ = id => document.getElementById(id);
+const modeButtons = [...document.querySelectorAll('[data-mode]')];
+const sceneButtons = [...document.querySelectorAll('[data-scene]')];
+const cameraButtons = [...document.querySelectorAll('[data-camera]')];
+const moveButtons = [...document.querySelectorAll('[data-key]')];
+const jumpButton = moveButtons.find(button => button.dataset.key === 'Space');
+const STEP = 0.02;
+const MAX_ANIMATION_SPEED = 1.4;
+const MAX_POLICY_SPEED = 0.9;
+const descriptions = {
+  home: 'A furnished single-storey home for testing humanoid locomotion.',
+  flat: 'An unobstructed surface for checking gait and balance.',
+  imported: 'An imported scene with box colliders.',
+};
+
+const held = new Set();
+const pointers = new Map();
+const aliases = { ArrowUp: 'KeyW', ArrowLeft: 'KeyA', ArrowDown: 'KeyS', ArrowRight: 'KeyD' };
+const movementKeys = new Set(moveButtons.map(button => button.dataset.key));
+
+let renderer, camera, controls, world, rig, physy, policy, robotAsset;
+let environments, importedAsset, importedMixer;
+let sceneId = 'home';
+let cameraMode = 'overview';
+let modeId = 'rig';
+let ready = false;
+let running = true;
+let policyLoading = false;
+let jumpQueued = false;
+let simTime = 0;
+let accumulator = 0;
+let previousFrame = 0;
+let reportAt = 0;
+let frames = 0;
+let policyError = '';
+let rigSpeed = Number($('speed').value);
+let policySpeed = 0.5;
+const followTarget = new THREE.Vector3();
+const project = new THREE.Vector3();
+
+function setupRendering() {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(1.65, devicePixelRatio));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.16;
+  $('view').append(renderer.domElement);
+
+  world = new THREE.Scene();
+  world.background = new THREE.Color(0x30352b);
+  world.fog = new THREE.Fog(0x30352b, 18, 60);
+  world.add(new THREE.HemisphereLight(0xfff2d8, 0x726e59, 2.01));
+  const sun = new THREE.DirectionalLight(0xffdbab, 3.1);
+  sun.position.set(-5.4, 11, 6.2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = sun.shadow.camera.bottom = -10;
+  sun.shadow.camera.right = sun.shadow.camera.top = 10;
+  sun.shadow.camera.far = 30;
+  sun.shadow.normalBias = 0.025;
+  sun.shadow.bias = -0.00012;
+  world.add(sun);
+  const fill = new THREE.DirectionalLight(0xd3e2df, 0.84);
+  fill.position.set(7, 5, -5);
+  world.add(fill);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(250, 250),
+    new THREE.MeshStandardMaterial({ color: 0x525c4e, roughness: 1 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.316;
+  ground.name = 'ground';
+  ground.receiveShadow = true;
+  world.add(ground);
+  const grid = new THREE.GridHelper(120, 120, 0xada486, 0x9b9e81);
+  grid.position.y = -0.312;
+  grid.name = 'ground-grid';
+  grid.material.transparent = true;
+  grid.material.opacity = 0.18;
+  world.add(grid);
+  // An unobtrusive reference ring marks the spawn in each built-in scene.
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.37, 0.385, 48),
+    new THREE.MeshBasicMaterial({ color: 0xec9471, transparent: true, opacity: 0.72, side: THREE.DoubleSide }));
+  ring.name = 'spawn-ring';
+  ring.rotation.x = -Math.PI / 2;
+  world.add(ring);
+
+  camera = new THREE.PerspectiveCamera(37, 1, 0.08, 150);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.10;
+  controls.minDistance = 1.8;
+  controls.maxDistance = 32;
+  controls.maxPolarAngle = Math.PI * 0.495;
+  const resize = () => {
+    const { clientWidth: width, clientHeight: height } = $('viewport');
+    if (!width || !height) return;
+    camera.aspect = width / height;
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(18.5))
+      * Math.max(1, 1.44 / camera.aspect)));
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+  };
+  new ResizeObserver(resize).observe($('viewport'));
+  resize();
+}
+
+function setPressed(buttons, field, value) {
+  for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset[field] === value));
+}
+
+function setCamera(value) {
+  if (!camera) return;
+  cameraMode = value;
+  controls.enableRotate = value !== 'top';
+  controls.enablePan = value !== 'follow';
+  if (value === 'follow') {
+    const [x, y, z] = rig.position;
+    controls.target.set(x, y, z);
+    camera.position.set(x + 3.1, y + 1.35, z + 3.45);
+  } else if (value === 'top') {
+    controls.target.set(0, 0, 0);
+    camera.position.set(0, 16, 0.006);
+  } else {
+    controls.target.set(0, 0.24, -0.05);
+    camera.position.set(8.3, 7.5, 9.7);
+  }
+  controls.update();
+  setPressed(cameraButtons, 'camera', value);
+  $('cameraLabel').textContent = { overview: 'PERSPECTIVE', top: 'FLOOR PLAN', follow: 'FOLLOW CAMERA' }[value];
+}
+
+function syncInputs() {
+  for (const button of moveButtons) {
+    const key = button.dataset.key;
+    button.classList.toggle('is-held', !button.disabled && (held.has(key) || [...pointers.values()].includes(key)));
+  }
+}
+
+function clearInput() {
+  held.clear();
+  pointers.clear();
+  jumpQueued = false;
+  syncInputs();
+}
+
+function readInput() {
+  const active = key => Number(held.has(key) || [...pointers.values()].includes(key));
+  const velocity = Number($('speed').value);
+  const turnRate = modeId === 'policy' ? 0.85 : 1.75;
+  return {
+    forward: (active('KeyW') - active('KeyS')) * velocity,
+    turn: (active('KeyA') - active('KeyD')) * turnRate,
+    jump: jumpQueued,
+  };
+}
+
+function refreshMode() {
+  setPressed(modeButtons, 'mode', modeId);
+  if (!policyLoading) {
+    $('modeDetail').textContent = policyError || (modeId === 'rig'
+      ? 'Rigged walk and jump with PhysX collisions.'
+      : 'Unitree’s pretrained walking policy. Jump unavailable.');
+  }
+  $('engine').textContent = modeId === 'rig' ? 'PhysY / PhysX' : 'MuJoCo WASM';
+  jumpButton.disabled = modeId === 'policy';
+  $('speed').max = modeId === 'rig' ? MAX_ANIMATION_SPEED : MAX_POLICY_SPEED;
+  $('speed').value = modeId === 'rig' ? rigSpeed : policySpeed;
+  refreshSpeed();
+}
+
+function refreshSpeed() {
+  const speed = Number($('speed').value);
+  if (modeId === 'rig') rigSpeed = speed;
+  else policySpeed = speed;
+  $('speedValue').value = `${speed.toFixed(1)} m/s`;
+}
+
+function refreshTransport() {
+  const fallen = modeId === 'policy' && policy?.fallen;
+  const text = !ready ? 'STARTING' : fallen ? 'FALLEN' : running ? 'RUNNING' : 'PAUSED';
+  $('stateText').textContent = text;
+  $('stateText').dataset.running = String(text === 'RUNNING');
+  $('run').setAttribute('aria-label', fallen ? 'Restart after a fall' : running ? 'Pause simulation' : 'Resume simulation');
+  $('run').querySelector('use').setAttribute('href', running && !fallen ? '#i-pause' : '#i-play');
+  $('step').disabled = !ready || running || fallen;
+}
+
+function syncRobot(dt = 0) {
+  if (modeId === 'policy') rig.applyPolicy(policy.data.qpos);
+  else rig.animate(physy, dt);
+}
+
+function resetSimulation() {
+  if (!ready) return;
+  clearInput();
+  const { spawn } = environments[sceneId];
+  if (modeId === 'policy') policy.reset(spawn);
+  else physy.reset(spawn);
+  rig.reset();
+  accumulator = 0;
+  simTime = 0;
+  // Give the character controller one physics step to detect the surface below.
+  if (modeId === 'rig') physy.step(STEP, { forward: 0, turn: 0, jump: false });
+  syncRobot(1);
+  refreshTransport();
+  refreshTelemetry(0);
+}
+
+function selectScene(value, { resetView = true } = {}) {
+  if (!environments[value]) return;
+  const environment = environments[value];
+  // Prepare the next physics scene before changing the visible environment.
+  if (modeId === 'policy') policy.load(environment);
+  else physy.load(environment);
+  if (sceneId !== value) world.remove(environments[sceneId].visual);
+  sceneId = value;
+  world.add(environment.visual);
+  if (value === 'imported') environment.visual.visible = !importedAsset;
+  world.getObjectByName('ground').position.y = (environment.groundY ?? 0) - 0.036;
+  world.getObjectByName('ground-grid').position.y = (environment.groundY ?? 0) - 0.033;
+  const [x, y, z] = environment.spawn;
+  world.getObjectByName('spawn-ring').position.set(x, y + 0.013, z);
+  $('sceneTitle').textContent = environment.name;
+  $('sceneDescription').textContent = descriptions[value];
+  setPressed(sceneButtons, 'scene', value);
+  resetSimulation();
+  if (resetView) setCamera(value === 'flat' ? 'follow' : 'overview');
+}
+
+async function selectMode(value) {
+  if (!ready || value === modeId || policyLoading) return;
+  policyError = '';
+  if (value === 'policy') {
+    policyLoading = true;
+    $('modeDetail').textContent = 'Loading the H1 policy and MuJoCo…';
+    try {
+      if (!policy) {
+        const [{ PolicySimulation }, weights] = await Promise.all([import('./policy.js'), loadWeights()]);
+        policy = await PolicySimulation.create(robotAsset, weights);
+      }
+      policy.load(environments[sceneId]);
+    } catch (error) {
+      console.error(error);
+      policyError = `Policy failed to load. ${error.message}`;
+      return;
+    } finally {
+      policyLoading = false;
+      refreshMode();
+    }
+  } else {
+    physy.load(environments[sceneId]);
+  }
+  modeId = value;
+  running = true;
+  refreshMode();
+  resetSimulation();
+}
+
+function tick() {
+  const input = readInput();
+  jumpQueued = false;
+  if (modeId === 'policy') policy.step(input);
+  else physy.step(STEP, input);
+  if (importedMixer) importedMixer.update(STEP);
+  simTime += STEP;
+  syncRobot(STEP);
+  if (modeId === 'policy' && policy.fallen) {
+    running = false;
+    accumulator = 0;
+    refreshTransport();
+  }
+}
+
+function refreshTelemetry(fps) {
+  if (fps) $('fps').textContent = `${fps} fps`;
+  if (rig) {
+    const [x, y, z] = rig.position;
+    $('height').textContent = `${y.toFixed(2)} m`;
+    $('position').textContent = `${x.toFixed(2)} / ${z.toFixed(2)} m`;
+  }
+  const t = Math.round(simTime * 100);
+  const pad = number => String(number).padStart(2, '0');
+  $('time').textContent = `${pad(Math.floor(t / 6000))}:${pad(Math.floor(t / 100) % 60)}.${pad(t % 100)}`;
+}
+
+function updateCamera(dt) {
+  const [x, y, z] = rig.position;
+  if (cameraMode === 'follow') {
+    followTarget.set(x, y, z).sub(controls.target).multiplyScalar(1 - Math.exp(-8 * dt));
+    controls.target.add(followTarget);
+    camera.position.add(followTarget);
+  }
+  controls.update();
+  project.set(x, y + 0.64, z).project(camera);
+  const visible = cameraMode !== 'follow' && Math.abs(project.x) < 0.90 && Math.abs(project.y) < 0.87
+    && project.z > -1 && project.z < 1;
+  const label = $('robotLabel');
+  label.hidden = !visible;
+  if (visible) {
+    label.style.left = `${(project.x + 1) * 50}%`;
+    label.style.top = `${(1 - project.y) * 50}%`;
+  }
+}
+
+function frame(time) {
+  const elapsed = previousFrame ? Math.min((time - previousFrame) / 1000, 0.1) : 0;
+  previousFrame = time;
+  if (running) {
+    accumulator += elapsed;
+    while (accumulator >= STEP && running) {
+      accumulator -= STEP;
+      tick();
+    }
+  }
+  updateCamera(elapsed);
+  renderer.render(world, camera);
+  frames += 1;
+  const window = time - reportAt;
+  if (window > 300) {
+    refreshTelemetry(Math.round(frames * 1000 / window));
+    frames = 0;
+    reportAt = time;
+  }
+  requestAnimationFrame(frame);
+}
+
+function primaryAction() {
+  if (!ready) return;
+  if (modeId === 'policy' && policy.fallen) {
+    running = true;
+    resetSimulation();
+  } else {
+    running = !running;
+    accumulator = 0;
+    refreshTransport();
+  }
+}
+
+function issueKey(key) {
+  if (key === 'Space' && modeId === 'rig' && physy.grounded) jumpQueued = true;
+}
+
+document.addEventListener('keydown', event => {
+  if (!ready || document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey
+      || event.target.matches('input, select, textarea, a, [contenteditable]')) return;
+  if (event.code === 'KeyR' && !event.repeat) {
+    resetSimulation();
+    return;
+  }
+  const key = aliases[event.code] ?? event.code;
+  if (!movementKeys.has(key) || (key === 'Space' && event.target.matches('button:focus-visible'))) return;
+  event.preventDefault();
+  if (!event.repeat) issueKey(key);
+  held.add(key);
+  syncInputs();
+});
+document.addEventListener('keyup', event => {
+  held.delete(aliases[event.code] ?? event.code);
+  syncInputs();
+});
+window.addEventListener('blur', clearInput);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearInput(); });
+for (const button of moveButtons) {
+  const key = button.dataset.key;
+  button.addEventListener('pointerdown', event => {
+    if (!ready || event.button !== 0) return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, key);
+    issueKey(key);
+    syncInputs();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    button.addEventListener(type, event => {
+      pointers.delete(event.pointerId);
+      syncInputs();
+    });
+  }
+  button.addEventListener('keydown', event => {
+    if (!ready || !['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    if (!event.repeat) issueKey(key);
+    held.add(key);
+    syncInputs();
+  });
+  button.addEventListener('keyup', event => {
+    if (!['Enter', ' '].includes(event.key)) return;
+    held.delete(key);
+    syncInputs();
+  });
+  button.addEventListener('blur', () => {
+    held.delete(key);
+    syncInputs();
+  });
+}
+
+for (const button of sceneButtons) {
+  button.addEventListener('click', () => {
+    if (ready && button.dataset.scene !== sceneId) selectScene(button.dataset.scene);
+  });
+}
+for (const button of cameraButtons) {
+  button.addEventListener('click', () => {
+    if (ready) setCamera(button.dataset.camera);
+  });
+}
+for (const button of modeButtons) button.addEventListener('click', () => selectMode(button.dataset.mode));
+$('run').addEventListener('click', primaryAction);
+$('reset').addEventListener('click', resetSimulation);
+$('step').addEventListener('click', () => { if (ready && !running) { tick(); refreshTelemetry(0); } });
+$('speed').addEventListener('input', refreshSpeed);
+$('retry').addEventListener('click', () => location.reload());
+$('fullscreen').addEventListener('click', async () => {
+  if (document.fullscreenElement) await document.exitFullscreen();
+  else await $('viewFrame').requestFullscreen?.();
+});
+if (!$('viewFrame').requestFullscreen) $('fullscreen').hidden = true;
+
+function showDialog(id) {
+  clearInput();
+  $(id).showModal();
+}
+$('help').addEventListener('click', () => showDialog('infoDialog'));
+$('license').addEventListener('click', () => showDialog('infoDialog'));
+$('openImport').addEventListener('click', () => { if (ready) showDialog('importDialog'); });
+document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
+
+function clearVisualAsset() {
+  if (!importedAsset) return;
+  importedMixer?.stopAllAction();
+  importedMixer = null;
+  importedAsset.removeFromParent();
+  importedAsset.traverse(node => {
+    if (!node.isMesh) return;
+    node.geometry.dispose();
+    for (const material of [node.material].flat()) {
+      for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+      material.dispose();
+    }
+  });
+  importedAsset = null;
+  if (environments.imported) environments.imported.visual.visible = true;
+}
+
+function parseGlb(buffer) {
+  const header = new DataView(buffer);
+  if (buffer.byteLength < 20 || header.getUint32(0, false) !== 0x676c5446
+      || header.getUint32(4, true) !== 2 || header.getUint32(8, true) !== buffer.byteLength
+      || header.getUint32(16, false) !== 0x4a534f4e || header.getUint32(12, true) > buffer.byteLength - 20) {
+    throw new Error('Select a valid glTF 2.0 binary file.');
+  }
+  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, header.getUint32(12, true))));
+  if ([...(json.buffers ?? []), ...(json.images ?? [])].some(item => item.uri && !item.uri.startsWith('data:'))) {
+    throw new Error('Export the GLB with all textures and buffers embedded.');
+  }
+  return new GLTFLoader().parseAsync(buffer, '');
+}
+
+const fileInput = $('assetFile');
+fileInput.addEventListener('change', () => {
+  $('importAsset').disabled = !fileInput.files.length;
+  $('importMessage').textContent = '';
+});
+$('importAsset').addEventListener('click', async () => {
+  const file = fileInput.files[0];
+  if (!ready || !file) return;
+  const action = $('importAsset');
+  action.disabled = fileInput.disabled = true;
+  $('removeAsset').disabled = true;
+  try {
+    if (file.size > 80 * 1024 * 1024) throw new Error('The import limit is 80 MB.');
+    if (/\.glb$/i.test(file.name)) {
+      const asset = await parseGlb(await file.arrayBuffer());
+      clearVisualAsset();
+      importedAsset = asset.scene;
+      importedAsset.traverse(node => {
+        if (node.isMesh) node.castShadow = node.receiveShadow = true;
+      });
+      world.add(importedAsset);
+      if (environments.imported) environments.imported.visual.visible = false;
+      if (asset.animations.length) {
+        importedMixer = new THREE.AnimationMixer(importedAsset);
+        importedMixer.clipAction(asset.animations[0]).play();
+      }
+      $('importMessage').textContent = asset.animations.length ? `Loaded ${file.name} and its first animation.` : `Loaded ${file.name}.`;
+    } else if (/\.json$/i.test(file.name)) {
+      const next = buildImported(JSON.parse(await file.text()));
+      const previous = environments.imported;
+      if (modeId === 'policy') policy.load(next);
+      previous?.visual.removeFromParent();
+      environments.imported = next;
+      if (previous) policy?.discard(previous);
+      document.querySelector('[data-scene="imported"]').hidden = false;
+      selectScene('imported');
+      $('importMessage').textContent = `Loaded ${next.name}.`;
+    } else {
+      throw new Error('Choose a .glb or scene .json file.');
+    }
+    $('removeAsset').hidden = false;
+    fileInput.value = '';
+  } catch (error) {
+    $('importMessage').textContent = error.message;
+  } finally {
+    fileInput.disabled = $('removeAsset').disabled = false;
+    action.disabled = !fileInput.files.length;
+  }
+});
+$('removeAsset').addEventListener('click', () => {
+  clearVisualAsset();
+  if (environments.imported) {
+    if (sceneId === 'imported') selectScene('home');
+    policy?.discard(environments.imported);
+    delete environments.imported;
+    document.querySelector('[data-scene="imported"]').hidden = true;
+  }
+  $('removeAsset').hidden = true;
+  $('importMessage').textContent = 'Imported assets cleared.';
+});
+
+async function start() {
+  try {
+    setupRendering();
+    environments = { home: buildHome(), flat: buildFlat() };
+    [robotAsset, physy] = await Promise.all([loadRobotAsset(), PhysY.create()]);
+    rig = new H1Rig(robotAsset);
+    world.add(rig.space);
+    ready = true;
+    selectScene('home');
+    refreshMode();
+    $('loading').hidden = true;
+    reportAt = performance.now();
+    requestAnimationFrame(frame);
+  } catch (error) {
+    console.error(error);
+    ready = false;
+    $('loadTitle').textContent = 'Simulation could not start';
+    $('loadDetail').textContent = error?.message || String(error);
+    $('retry').hidden = false;
+  }
+}
+
+start();

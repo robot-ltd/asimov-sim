@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181916">
+  <meta name="description" content="An open-source robotics simulator in your browser. Walk a Unitree H1 through a furnished home or run its pretrained locomotion policy.">
+  <title>Asimov Sim — Robotics Simulator</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-house" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5m8 4.5v9"/></symbol>
+    <symbol id="i-robot" viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="12" rx="3"/><path d="M12 3v4M2 12v3m20-3v3m-13-3v2m6-2v2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="2.5"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+    <symbol id="i-step" viewBox="0 0 24 24"><path d="m6 6 10 6-10 6z" fill="currentColor" stroke="none"/><path d="M19 6v12"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 16V4m-4 4 4-4 4 4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.2"/></symbol>
+    <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="m7 13 2-4 4-1 2 4 4 1m-6-4-2 7-4 4m4-4 5 1 1 4"/></symbol>
+    <symbol id="i-policy" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3m-11-3 2-2 2 2-2 2z"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand"><img src="assets/mark.svg" width="36" height="36" alt=""><span>ASIMOV<span class="brand-sim"> SIM</span></span><span class="version">v0.1</span></div>
+    <div class="top-actions">
+      <span class="local"><span class="dot"></span> Browser session</span>
+      <a class="github-link" href="https://github.com/robot-ltd/asimov-sim" target="_blank" rel="noopener" aria-label="Asimov Sim on GitHub" title="Asimov Sim on GitHub">
+        <img src="assets/github-mark.svg" width="16" height="16" alt=""><span>GitHub</span>
+      </a>
+      <button class="icon-button" type="button" id="help" title="About Asimov Sim" aria-label="About Asimov Sim"><svg><use href="#i-info"/></svg></button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="workspace-heading">
+      <div>
+        <div class="overline"><svg><use href="#i-box"/></svg> Robotics Simulator</div>
+        <h1 id="sceneTitle">Residential Lab</h1>
+        <p id="sceneDescription">A furnished single-storey home for testing humanoid locomotion.</p>
+      </div>
+      <button class="button asset-button" id="openImport" type="button"><svg><use href="#i-upload"/></svg> Import asset</button>
+    </div>
+    <div class="layout">
+      <section class="viewport-frame panel" id="viewFrame" aria-label="Simulation viewport">
+        <div class="scene-bar">
+          <div class="panel-heading"><svg><use href="#i-box"/></svg> Scene viewport</div>
+          <div id="scenes" class="scenes" role="group" aria-label="Environment">
+            <button type="button" data-scene="home" aria-pressed="true"><svg><use href="#i-house"/></svg> <span>Residence</span></button>
+            <button type="button" data-scene="flat" aria-pressed="false"><svg><use href="#i-box"/></svg> <span>Test floor</span></button>
+            <button type="button" data-scene="imported" aria-pressed="false" hidden>Imported</button>
+          </div>
+        </div>
+        <div class="viewport" id="viewport">
+          <div id="view" aria-label="Interactive 3D view"></div>
+          <div class="loading" id="loading" role="status"><img src="assets/mark.svg" alt="" width="42" height="42"><strong id="loadTitle">Starting Asimov Sim</strong><span id="loadDetail">Loading local physics and the H1 rig…</span><button class="button" id="retry" type="button" hidden>Reload simulator</button></div>
+          <div class="view-overlay view-top">
+            <span class="glass view-readout"><span class="dot"></span><span id="cameraLabel">PERSPECTIVE</span></span>
+            <div class="view-tools glass" role="group" aria-label="Camera view">
+              <button type="button" data-camera="overview" aria-label="Perspective view" title="Perspective view" aria-pressed="true"><svg><use href="#i-box"/></svg></button>
+              <button type="button" data-camera="follow" aria-label="Follow robot" title="Follow robot" aria-pressed="false"><svg><use href="#i-target"/></svg></button>
+              <button type="button" data-camera="top" aria-label="Floor plan view" title="Floor plan view" aria-pressed="false"><svg><use href="#i-map"/></svg></button>
+            </div>
+          </div>
+          <div class="robot-label" id="robotLabel" hidden><span></span> UNITREE H1</div>
+          <div class="view-overlay view-bottom">
+            <div class="axes" aria-label="World axes, Y up"><span class="axis-y">Y</span><span class="axis-x">X</span><span class="axis-z">Z</span><i></i></div>
+            <span class="view-hint">Drag to orbit <b>·</b> Scroll to zoom</span>
+          </div>
+        </div>
+        <div class="transport">
+          <div class="transport-actions">
+            <button class="run-button" id="run" type="button" title="Pause or resume simulation" aria-label="Pause simulation"><svg><use href="#i-pause"/></svg></button>
+            <button class="icon-button" id="reset" type="button" title="Reset simulation (R)" aria-label="Reset simulation"><svg><use href="#i-reset"/></svg></button>
+            <button class="icon-button" id="step" type="button" title="Advance one frame while paused" aria-label="Advance one frame" disabled><svg><use href="#i-step"/></svg></button>
+          </div>
+          <div class="sim-readout"><span id="stateText">STARTING</span><span id="time">00:00.00</span></div>
+          <button class="icon-button expand" id="fullscreen" type="button" title="Toggle fullscreen" aria-label="Toggle fullscreen"><svg><use href="#i-expand"/></svg></button>
+        </div>
+      </section>
+
+      <aside class="inspector panel" aria-label="Humanoid controls">
+        <div class="inspector-heading panel-heading"><svg><use href="#i-robot"/></svg> Robot controller</div>
+        <div class="robot-card">
+          <div class="robot-icon"><svg><use href="#i-robot"/></svg></div>
+          <div><h2>Unitree H1</h2><p>Humanoid · 10 leg joints</p></div>
+        </div>
+        <section class="controller-controls">
+          <h3>LOCOMOTION MODE</h3>
+          <div class="mode-switch" role="group" aria-label="Locomotion mode">
+            <button type="button" data-mode="rig" aria-pressed="true"><svg><use href="#i-walk"/></svg> Animation</button>
+            <button type="button" data-mode="policy" aria-pressed="false"><svg><use href="#i-policy"/></svg> RL policy</button>
+          </div>
+          <p class="mode-detail" id="modeDetail" aria-live="polite">Rigged walk and jump with PhysX collisions.</p>
+          <div class="section-rule"></div>
+          <div class="controls-heading"><h3>MOVEMENT</h3><span>Hold to move</span></div>
+          <div class="movement">
+            <div class="direction-pad" role="group" aria-label="Walking controls">
+              <button type="button" data-key="KeyW" aria-label="Walk forward">W</button>
+              <button type="button" data-key="KeyA" aria-label="Turn left">A</button>
+              <button type="button" data-key="KeyS" aria-label="Walk backwards">S</button>
+              <button type="button" data-key="KeyD" aria-label="Turn right">D</button>
+            </div>
+            <button type="button" data-key="Space" class="jump"><svg><use href="#i-up"/></svg> Jump <kbd>SPACE</kbd></button>
+          </div>
+          <label class="speed-label" for="speed"><span>Walk speed</span><output id="speedValue">0.8 m/s</output></label>
+          <input id="speed" type="range" min="0.2" max="1.4" value="0.8" step="0.1">
+        </section>
+        <section class="telemetry">
+          <h3><span class="dot"></span> LIVE TELEMETRY</h3>
+          <dl>
+            <div><dt>Physics</dt><dd id="engine">PhysY / PhysX</dd></div>
+            <div><dt>Frame rate</dt><dd id="fps">—</dd></div>
+            <div><dt>Pelvis height</dt><dd id="height">—</dd></div>
+            <div><dt>Position X / Z</dt><dd id="position">—</dd></div>
+          </dl>
+        </section>
+      </aside>
+    </div>
+    <footer>
+      <span>ASIMOV SIM <b>·</b> Open-source Robotics Simulator <b>·</b> <strong class="company">ROBOT LTD</strong></span>
+      <button type="button" id="license">Licenses &amp; compatibility</button>
+    </footer>
+  </main>
+
+  <dialog id="infoDialog">
+    <div class="dialog-heading"><h2>About Asimov Sim</h2><button class="icon-button close" type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <p>Asimov Sim runs locally in your browser using three.js, PhysX WASM, and MuJoCo WASM.</p>
+    <p>Animation mode drives the H1 rig and a PhysX character controller. Policy mode runs Unitree’s pretrained flat-ground controller on its matching 10-joint MuJoCo model. Jump is available in Animation mode.</p>
+    <p>Import a self-contained GLB for visuals and embedded clips, or an Asimov scene JSON for box collision geometry. Isaac Sim USD stages require offline conversion. Isaac Lab policies require a matching robot, observation layout and action adapter.</p>
+    <p><a href="LICENSE.txt">Project license</a> · <a href="THIRD-PARTY.txt">Third-party licenses and sources</a></p>
+  </dialog>
+  <dialog id="importDialog">
+    <div class="dialog-heading"><h2>Import asset</h2><button class="icon-button close" type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <p>GLB adds a visual asset and plays its first embedded clip, if present. Scene JSON replaces the environment and defines box colliders. If both are loaded, the GLB supplies the visuals and the JSON supplies the collisions.</p>
+    <label for="assetFile" class="file-label">Choose a self-contained GLB or scene JSON file</label>
+    <input id="assetFile" type="file" accept=".glb,.json">
+    <p id="importMessage" role="status"></p>
+    <div class="dialog-actions"><button class="button" id="removeAsset" type="button" hidden>Clear imports</button><button class="button accent" id="importAsset" type="button" disabled>Import</button></div>
+  </dialog>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
