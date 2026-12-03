@@ -1,6 +1,14 @@
 # Asimov Sim
 
+<img src="docs/media/asimov-sim-logo.svg" alt="Asimov Sim logo" width="420">
+
+**[Launch the live demo at AsimovSim.com](https://AsimovSim.com)**
+
 Asimov Sim is an open-source Robotics Simulator by ROBOT LTD that runs in a browser. The demo pairs a furnished, cutaway residence with Unitree’s H1 humanoid and includes a flat test floor for checking locomotion on a clear surface.
+
+![Unitree H1 in the furnished Residential Lab with the RL policy selected and live telemetry visible](docs/media/residential-lab.webp)
+
+*Residential Lab with Unitree H1 in RL policy mode.*
 
 ## Run and deploy
 
@@ -25,6 +33,10 @@ The existing files are the deployable build. The browser uses local vendored dep
 - Import an annotated humanoid from the **Open Robots** collection, such as LimX Oli or LimX Luna, to select it for movement automatically. Press **C** to cycle through the controllable robots in the scene, or choose one in the **Robot controller** selector. The movement controls, follow camera and telemetry use the selected robot.
 - Select **RL policy** to drive the matching model with Unitree’s released flat-ground H1 checkpoint. MuJoCo steps the articulated robot at 500 Hz. The JavaScript LSTM evaluates observations and updates its joint targets at 50 Hz. The policy can lose its balance against furniture or when leaving the house platform. Reset after a fall, or use **Test floor** for clear-ground walking. The policy was trained for locomotion, and Jump is available in Animation.
 - Drag to orbit, scroll to zoom, or select the follow camera or floor plan view. Use **R** or the reset button to return to the scene’s spawn. Pause and step advance the simulation in 20 ms increments.
+
+![LimX Luna and Unitree H1 standing on the Test Floor with Luna selected in the robot controller](docs/media/test-floor.webp)
+
+*LimX Luna and Unitree H1 on the Test Floor.*
 
 ## Isaac Sim and Isaac Lab interchange
 
