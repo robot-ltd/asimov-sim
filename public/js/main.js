@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/controls/OrbitControls.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { buildFlat, buildHome, buildImported } from './environment.js';
-import { H1Rig, loadRobotAsset, loadWeights } from './robot.js';
-import { PhysY } from './physy.js';
+import { H1Rig, ImportedHumanoidRig, loadRobotAsset, loadWeights } from './robot.js?v=cc88fd5841de';
+import { PhysY } from './physy.js?v=45798cce68ab';
 
 const $ = id => document.getElementById(id);
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
@@ -11,7 +11,29 @@ const sceneButtons = [...document.querySelectorAll('[data-scene]')];
 const cameraButtons = [...document.querySelectorAll('[data-camera]')];
 const moveButtons = [...document.querySelectorAll('[data-key]')];
 const jumpButton = moveButtons.find(button => button.dataset.key === 'Space');
+const policyButton = modeButtons.find(button => button.dataset.mode === 'policy');
+const robotName = document.querySelector('.robot-card h2');
+const robotDetail = document.querySelector('.robot-card p');
+const robotPicker = document.createElement('div');
+robotPicker.className = 'robot-picker';
+robotPicker.hidden = true;
+const robotSelector = document.createElement('select');
+robotSelector.id = 'robotSelector';
+robotSelector.setAttribute('aria-label', 'Controlled robot');
+robotSelector.setAttribute('aria-keyshortcuts', 'C');
+robotSelector.add(new Option('Unitree H1', 'h1'));
+const importedOption = new Option('', 'imported');
+const cycleKey = document.createElement('kbd');
+cycleKey.textContent = 'C';
+cycleKey.title = 'Cycle robots';
+cycleKey.setAttribute('aria-hidden', 'true');
+robotPicker.append(robotSelector, cycleKey);
+robotName.after(robotPicker);
+const robotLabel = $('robotLabel');
+const robotLabelName = document.createTextNode('Unitree H1');
+robotLabel.replaceChildren(robotLabel.firstElementChild, robotLabelName);
 const STEP = 0.02;
+const IDLE_INPUT = { forward: 0, turn: 0, jump: false };
 const MAX_ANIMATION_SPEED = 1.4;
 const MAX_POLICY_SPEED = 0.9;
 const descriptions = {
@@ -26,7 +48,8 @@ const aliases = { ArrowUp: 'KeyW', ArrowLeft: 'KeyA', ArrowDown: 'KeyS', ArrowRi
 const movementKeys = new Set(moveButtons.map(button => button.dataset.key));
 
 let renderer, camera, controls, world, rig, physy, policy, robotAsset;
-let environments, importedAsset, importedMixer;
+let environments, h1Body, importedAsset, importedBody, importedRig, importedMixer;
+let activeRobotId = 'h1';
 let sceneId = 'home';
 let cameraMode = 'overview';
 let modeId = 'rig';
@@ -118,13 +141,21 @@ function setPressed(buttons, field, value) {
   for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset[field] === value));
 }
 
+function activeRig() {
+  return activeRobotId === 'imported' ? importedRig : rig;
+}
+
+function importedSpawn({ spawn: [x, y, z] }) {
+  return [x, y, z - 1.25];
+}
+
 function setCamera(value) {
   if (!camera) return;
   cameraMode = value;
   controls.enableRotate = value !== 'top';
   controls.enablePan = value !== 'follow';
   if (value === 'follow') {
-    const [x, y, z] = rig.position;
+    const [x, y, z] = activeRig().position;
     controls.target.set(x, y, z);
     camera.position.set(x + 3.1, y + 1.35, z + 3.45);
   } else if (value === 'top') {
@@ -165,8 +196,12 @@ function readInput() {
 }
 
 function refreshMode() {
+  const imported = activeRobotId === 'imported';
   setPressed(modeButtons, 'mode', modeId);
-  if (!policyLoading) {
+  policyButton.disabled = imported || policyLoading;
+  if (imported) {
+    $('modeDetail').textContent = 'Rigged walk and jump with PhysX collisions. RL policy is available on Unitree H1.';
+  } else if (!policyLoading) {
     $('modeDetail').textContent = policyError || (modeId === 'rig'
       ? 'Rigged walk and jump with PhysX collisions.'
       : 'Unitree’s pretrained walking policy. Jump unavailable.');
@@ -176,6 +211,39 @@ function refreshMode() {
   $('speed').max = modeId === 'rig' ? MAX_ANIMATION_SPEED : MAX_POLICY_SPEED;
   $('speed').value = modeId === 'rig' ? rigSpeed : policySpeed;
   refreshSpeed();
+}
+
+function refreshRobot() {
+  const imported = activeRobotId === 'imported';
+  if (importedRig) {
+    importedOption.textContent = importedRig.name;
+    if (!importedOption.parentElement) robotSelector.add(importedOption);
+  } else {
+    importedOption.remove();
+  }
+  robotPicker.hidden = robotSelector.options.length < 2;
+  robotName.hidden = !robotPicker.hidden;
+  robotSelector.value = activeRobotId;
+  robotLabelName.textContent = imported ? importedRig.name : 'Unitree H1';
+  robotDetail.textContent = imported
+    ? `Imported humanoid · ${importedRig.jointCount} rotary joints`
+    : 'Humanoid · 10 leg joints';
+  refreshMode();
+}
+
+function selectRobot(value) {
+  if (value !== 'h1' && (value !== 'imported' || !importedRig)) return;
+  clearInput();
+  activeRobotId = value;
+  if (value === 'imported' && modeId === 'policy') {
+    if (policy.fallen) running = true;
+    modeId = 'rig';
+  }
+  syncRobots();
+  refreshRobot();
+  refreshTransport();
+  refreshTelemetry(0);
+  if (cameraMode === 'follow') setCamera('follow');
 }
 
 function refreshSpeed() {
@@ -195,23 +263,28 @@ function refreshTransport() {
   $('step').disabled = !ready || running || fallen;
 }
 
-function syncRobot(dt = 0) {
+function syncRobots(dt = 0) {
   if (modeId === 'policy') rig.applyPolicy(policy.data.qpos);
-  else rig.animate(physy, dt);
+  else rig.animate(h1Body, dt);
+  importedRig?.animate(importedBody, dt);
 }
 
 function resetSimulation() {
   if (!ready) return;
   clearInput();
-  const { spawn } = environments[sceneId];
-  if (modeId === 'policy') policy.reset(spawn);
-  else physy.reset(spawn);
+  const environment = environments[sceneId];
+  if (modeId === 'policy') policy.reset(environment.spawn);
+  h1Body.reset(environment.spawn);
+  importedBody?.reset(importedSpawn(environment));
   rig.reset();
+  importedRig?.reset();
   accumulator = 0;
   simTime = 0;
-  // Give the character controller one physics step to detect the surface below.
-  if (modeId === 'rig') physy.step(STEP, { forward: 0, turn: 0, jump: false });
-  syncRobot(1);
+  // Give the characters one physics step to detect the surface below.
+  if (modeId === 'rig') h1Body.move(STEP, IDLE_INPUT);
+  importedBody?.move(STEP, IDLE_INPUT);
+  if (modeId === 'rig' || importedBody) physy.step(STEP);
+  syncRobots(1);
   refreshTransport();
   refreshTelemetry(0);
 }
@@ -221,11 +294,13 @@ function selectScene(value, { resetView = true } = {}) {
   const environment = environments[value];
   // Prepare the next physics scene before changing the visible environment.
   if (modeId === 'policy') policy.load(environment);
-  else physy.load(environment);
+  physy.load(environment);
+  h1Body = physy.addCharacter(environment.spawn);
+  importedBody = importedRig ? physy.addCharacter(importedSpawn(environment), importedRig.capsule) : null;
   if (sceneId !== value) world.remove(environments[sceneId].visual);
   sceneId = value;
   world.add(environment.visual);
-  if (value === 'imported') environment.visual.visible = !importedAsset;
+  if (value === 'imported') environment.visual.visible = !importedAsset || Boolean(importedRig);
   world.getObjectByName('ground').position.y = (environment.groundY ?? 0) - 0.036;
   world.getObjectByName('ground-grid').position.y = (environment.groundY ?? 0) - 0.033;
   const [x, y, z] = environment.spawn;
@@ -238,16 +313,18 @@ function selectScene(value, { resetView = true } = {}) {
 }
 
 async function selectMode(value) {
-  if (!ready || value === modeId || policyLoading) return;
+  if (!ready || activeRobotId === 'imported' || value === modeId || policyLoading) return;
   policyError = '';
   if (value === 'policy') {
     policyLoading = true;
+    policyButton.disabled = true;
     $('modeDetail').textContent = 'Loading the H1 policy and MuJoCo…';
     try {
       if (!policy) {
         const [{ PolicySimulation }, weights] = await Promise.all([import('./policy.js'), loadWeights()]);
         policy = await PolicySimulation.create(robotAsset, weights);
       }
+      if (activeRobotId !== 'h1') return;
       policy.load(environments[sceneId]);
     } catch (error) {
       console.error(error);
@@ -257,8 +334,6 @@ async function selectMode(value) {
       policyLoading = false;
       refreshMode();
     }
-  } else {
-    physy.load(environments[sceneId]);
   }
   modeId = value;
   running = true;
@@ -270,10 +345,12 @@ function tick() {
   const input = readInput();
   jumpQueued = false;
   if (modeId === 'policy') policy.step(input);
-  else physy.step(STEP, input);
+  else h1Body.move(STEP, activeRobotId === 'h1' ? input : IDLE_INPUT);
+  importedBody?.move(STEP, activeRobotId === 'imported' ? input : IDLE_INPUT);
+  if (modeId === 'rig' || importedBody) physy.step(STEP);
   if (importedMixer) importedMixer.update(STEP);
   simTime += STEP;
-  syncRobot(STEP);
+  syncRobots(STEP);
   if (modeId === 'policy' && policy.fallen) {
     running = false;
     accumulator = 0;
@@ -284,7 +361,7 @@ function tick() {
 function refreshTelemetry(fps) {
   if (fps) $('fps').textContent = `${fps} fps`;
   if (rig) {
-    const [x, y, z] = rig.position;
+    const [x, y, z] = activeRig().position;
     $('height').textContent = `${y.toFixed(2)} m`;
     $('position').textContent = `${x.toFixed(2)} / ${z.toFixed(2)} m`;
   }
@@ -294,7 +371,7 @@ function refreshTelemetry(fps) {
 }
 
 function updateCamera(dt) {
-  const [x, y, z] = rig.position;
+  const [x, y, z] = activeRig().position;
   if (cameraMode === 'follow') {
     followTarget.set(x, y, z).sub(controls.target).multiplyScalar(1 - Math.exp(-8 * dt));
     controls.target.add(followTarget);
@@ -304,11 +381,10 @@ function updateCamera(dt) {
   project.set(x, y + 0.64, z).project(camera);
   const visible = cameraMode !== 'follow' && Math.abs(project.x) < 0.90 && Math.abs(project.y) < 0.87
     && project.z > -1 && project.z < 1;
-  const label = $('robotLabel');
-  label.hidden = !visible;
+  robotLabel.hidden = !visible;
   if (visible) {
-    label.style.left = `${(project.x + 1) * 50}%`;
-    label.style.top = `${(1 - project.y) * 50}%`;
+    robotLabel.style.left = `${(project.x + 1) * 50}%`;
+    robotLabel.style.top = `${(1 - project.y) * 50}%`;
   }
 }
 
@@ -347,7 +423,8 @@ function primaryAction() {
 }
 
 function issueKey(key) {
-  if (key === 'Space' && modeId === 'rig' && physy.grounded) jumpQueued = true;
+  const body = activeRobotId === 'imported' ? importedBody : h1Body;
+  if (key === 'Space' && modeId === 'rig' && body?.grounded) jumpQueued = true;
 }
 
 document.addEventListener('keydown', event => {
@@ -355,6 +432,14 @@ document.addEventListener('keydown', event => {
       || event.target.matches('input, select, textarea, a, [contenteditable]')) return;
   if (event.code === 'KeyR' && !event.repeat) {
     resetSimulation();
+    return;
+  }
+  if (event.code === 'KeyC' && !robotPicker.hidden) {
+    event.preventDefault();
+    if (!event.repeat) {
+      const { options, selectedIndex } = robotSelector;
+      selectRobot(options[(selectedIndex + 1) % options.length].value);
+    }
     return;
   }
   const key = aliases[event.code] ?? event.code;
@@ -415,6 +500,10 @@ for (const button of cameraButtons) {
   });
 }
 for (const button of modeButtons) button.addEventListener('click', () => selectMode(button.dataset.mode));
+robotSelector.addEventListener('change', () => {
+  selectRobot(robotSelector.value);
+  robotSelector.blur();
+});
 $('run').addEventListener('click', primaryAction);
 $('reset').addEventListener('click', resetSimulation);
 $('step').addEventListener('click', () => { if (ready && !running) { tick(); refreshTelemetry(0); } });
@@ -449,10 +538,14 @@ function clearVisualAsset() {
     }
   });
   importedAsset = null;
+  if (importedBody) physy.removeCharacter(importedBody);
+  importedBody = importedRig = null;
+  if (activeRobotId === 'imported') selectRobot('h1');
+  else refreshRobot();
   if (environments.imported) environments.imported.visual.visible = true;
 }
 
-function parseGlb(buffer) {
+async function parseGlb(buffer) {
   const header = new DataView(buffer);
   if (buffer.byteLength < 20 || header.getUint32(0, false) !== 0x676c5446
       || header.getUint32(4, true) !== 2 || header.getUint32(8, true) !== buffer.byteLength
@@ -463,7 +556,8 @@ function parseGlb(buffer) {
   if ([...(json.buffers ?? []), ...(json.images ?? [])].some(item => item.uri && !item.uri.startsWith('data:'))) {
     throw new Error('Export the GLB with all textures and buffers embedded.');
   }
-  return new GLTFLoader().parseAsync(buffer, '');
+  const { MeshoptDecoder } = await import('../vendor/meshoptimizer/meshopt_decoder.module.js');
+  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, '');
 }
 
 const fileInput = $('assetFile');
@@ -481,18 +575,28 @@ $('importAsset').addEventListener('click', async () => {
     if (file.size > 80 * 1024 * 1024) throw new Error('The import limit is 80 MB.');
     if (/\.glb$/i.test(file.name)) {
       const asset = await parseGlb(await file.arrayBuffer());
+      const humanoid = ImportedHumanoidRig.fromGLB(asset.scene);
+      const body = humanoid ? physy.addCharacter(importedSpawn(environments[sceneId]), humanoid.capsule) : null;
       clearVisualAsset();
-      importedAsset = asset.scene;
+      importedRig = humanoid;
+      importedBody = body;
+      importedAsset = humanoid?.space ?? asset.scene;
       importedAsset.traverse(node => {
         if (node.isMesh) node.castShadow = node.receiveShadow = true;
       });
       world.add(importedAsset);
-      if (environments.imported) environments.imported.visual.visible = false;
-      if (asset.animations.length) {
-        importedMixer = new THREE.AnimationMixer(importedAsset);
-        importedMixer.clipAction(asset.animations[0]).play();
+      if (humanoid) {
+        importedBody.move(STEP, IDLE_INPUT);
+        selectRobot('imported');
+        $('importMessage').textContent = `Loaded ${humanoid.name} and selected it for control.`;
+      } else {
+        if (environments.imported) environments.imported.visual.visible = false;
+        if (asset.animations.length) {
+          importedMixer = new THREE.AnimationMixer(importedAsset);
+          importedMixer.clipAction(asset.animations[0]).play();
+        }
+        $('importMessage').textContent = asset.animations.length ? `Loaded ${file.name} and its first animation.` : `Loaded ${file.name}.`;
       }
-      $('importMessage').textContent = asset.animations.length ? `Loaded ${file.name} and its first animation.` : `Loaded ${file.name}.`;
     } else if (/\.json$/i.test(file.name)) {
       const next = buildImported(JSON.parse(await file.text()));
       const previous = environments.imported;
@@ -536,7 +640,7 @@ async function start() {
     world.add(rig.space);
     ready = true;
     selectScene('home');
-    refreshMode();
+    refreshRobot();
     $('loading').hidden = true;
     reportAt = performance.now();
     requestAnimationFrame(frame);

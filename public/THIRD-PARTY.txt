@@ -4,6 +4,11 @@ three.js r180 · MIT
 Source: https://github.com/mrdoob/three.js/tree/r180
 License: vendor/three/LICENSE
 
+meshoptimizer decoder v0.22 · MIT
+Source: https://github.com/zeux/meshoptimizer/tree/v0.22
+Browser decoder distributed with three.js r180.
+License: vendor/meshoptimizer/LICENSE.md
+
 PhysX JavaScript WebIDL bindings v2.9.1 · MIT
 Source: https://github.com/fabmax/physx-js-webidl/tree/v2.9.1
 License: vendor/physx/LICENSE-bindings
@@ -33,3 +38,8 @@ GitHub mark from Octicons v19.24.1 · MIT
 Source: https://github.com/primer/octicons/blob/v19.24.1/icons/mark-github-16.svg
 License: assets/github-mark-LICENSE.txt
 The GitHub logo is a trademark of GitHub, Inc.
+
+X mark from Bootstrap Icons v1.13.1 · MIT
+Source: https://github.com/twbs/icons/blob/v1.13.1/icons/twitter-x.svg
+License: assets/x-mark-LICENSE.txt
+The X mark is a trademark of X Corp.

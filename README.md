@@ -14,12 +14,15 @@ For FTP, upload the **contents of `public/`** into the AsimovSim.com web root so
 
 The full source, licenses and optional export tools are available in the [Asimov Sim repository](https://github.com/robot-ltd/asimov-sim).
 
+Versioned CSS and JavaScript URLs include the first 12 characters of each file’s SHA-256 hash. Update the version when changing a versioned file, and upload the new `index.html` after its dependencies. Set `Cache-Control: no-cache` for HTML and unversioned JavaScript on the web server to make browsers revalidate those files on subsequent visits.
+
 The existing files are the deployable build. The browser uses local vendored dependencies with no runtime CDN calls, API keys, npm, Node.js, or server application. It uses single-threaded WASM and does not require cross-origin isolation headers. Opening `index.html` directly from the file system bypasses the HTTP serving required by browser modules and asset fetching.
 
 ## Drive the H1
 
 - Hold **W / S** to move forward or backward and **A / D** to turn. Arrow keys and the on-screen pad work too.
-- In **Animation**, press **Space** or **Jump**. PhysY wraps the CPU PhysX WASM character controller for gravity, jumping and collisions. three.js blends authored idle, walk and jump clips on the 10-joint H1 rig. Animation mode uses kinematic locomotion.
+- In **Animation**, press **Space** or **Jump**. PhysY wraps the CPU PhysX WASM character controller for gravity, jumping and collisions. three.js animates the H1 rig and compatible imported humanoids. Animation mode uses kinematic locomotion.
+- Import an annotated humanoid from the **Open Robots** collection, such as LimX Oli or LimX Luna, to select it for movement automatically. Press **C** to cycle through the controllable robots in the scene, or choose one in the **Robot controller** selector. The movement controls, follow camera and telemetry use the selected robot.
 - Select **RL policy** to drive the matching model with Unitree’s released flat-ground H1 checkpoint. MuJoCo steps the articulated robot at 500 Hz. The JavaScript LSTM evaluates observations and updates its joint targets at 50 Hz. The policy can lose its balance against furniture or when leaving the house platform. Reset after a fall, or use **Test floor** for clear-ground walking. The policy was trained for locomotion, and Jump is available in Animation.
 - Drag to orbit, scroll to zoom, or select the follow camera or floor plan view. Use **R** or the reset button to return to the scene’s spawn. Pause and step advance the simulation in 20 ms increments.
 
@@ -29,8 +32,8 @@ The existing files are the deployable build. The browser uses local vendored dep
 | --- | --- | --- |
 | Physics | PhysY wraps NVIDIA PhysX 5.12 CPU WASM in Animation. | Character and static box collision. The policy uses the model’s MuJoCo articulation. PhysX parity with Isaac Sim, GPU physics, sensors and OmniGraph are outside this release. |
 | Environments | Use the included offline converter for static OpenUSD colliders. | Converts enabled static USD collision geometry into axis-aligned boxes, including world transforms and stage units. Rotated and non-box geometry becomes a bounding box. USD joints, rigid bodies and physics materials are outside the conversion. |
-| Models | Export a self-contained glTF 2.0 binary (`.glb`) and use **Import asset**. | Imports visual geometry and materials. Export without optional Draco or Meshopt compression. The included Unitree H1 has its own matched dynamics and rig. |
-| Animations | Import a GLB with a baked animation. | Plays its first clip on that asset. H1 retargeting from external animations requires an adapter. |
+| Models | Export a self-contained glTF 2.0 binary (`.glb`) and use **Import asset**. | Imports visual geometry and materials, including Meshopt-compressed geometry. Choose the **web GLB** variant in the Open Robots viewer. Draco compression and KTX2 textures require separate decoders. The included Unitree H1 has its own matched dynamics and rig. |
+| Animations | Import a GLB with a baked animation or an annotated Open Robots humanoid. | Visual imports play their first clip. Compatible humanoids use their annotated hip, knee and ankle joints for manual locomotion. H1 retargeting from external animations requires an adapter. |
 | Policies | The bundled Unitree policy uses the open `unitree_rl_gym` H1 deployment inputs, recurrent state, joint order and target scaling. | A different Isaac Lab or ONNX policy needs its own model and observation/action adapter. This release does not load arbitrary policy files or Python tasks. |
 
 ### Convert a stage
@@ -41,7 +44,7 @@ Use a Python environment with OpenUSD’s `pxr` bindings, such as Isaac Sim’s 
 python3 tools/usd_to_asimov.py my-scene.usd my-scene.json --root /World --spawn 0 0 0
 ```
 
-Import the generated JSON with **Import asset**. For matching textured visuals, also export the scene as a self-contained GLB in metres with Y up and the same origin. When both imports are loaded, GLB supplies the visuals and JSON supplies the collision geometry.
+Import the generated JSON with **Import asset**. For matching textured visuals, also export the scene as a self-contained GLB in metres with Y up and the same origin. A visual GLB can supply the environment’s visuals while JSON supplies the collision geometry.
 
 Scene JSON takes version `1`, an optional scene name and Y-up `spawn`, and up to 500 boxes. `center` gives the world position in metres. `size` is the full width, height and depth in metres.
 

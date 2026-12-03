@@ -151,3 +151,100 @@ export class H1Rig {
     return [this.root.position.x, this.root.position.z, -this.root.position.y];
   }
 }
+
+export class ImportedHumanoidRig {
+  static fromGLB(scene) {
+    let model;
+    scene.traverse(node => {
+      if (!model && node.userData.open_robots?.kind === 'humanoid') model = node;
+    });
+    if (!model) return null;
+
+    const joints = new Map();
+    model.traverse(node => {
+      const joint = node.userData.robot_joint;
+      if (!joint || joint.type !== 'revolute' || !Array.isArray(joint.axis)
+          || joint.axis.length !== 3 || !joint.axis.every(Number.isFinite)) return;
+      const axis = new THREE.Vector3(...joint.axis);
+      if (axis.lengthSq() === 0) return;
+      joints.set(node.name, {
+        node,
+        axis: axis.normalize(),
+        rest: node.quaternion.clone(),
+        min: Number.isFinite(joint.lower) ? joint.lower : -Infinity,
+        max: Number.isFinite(joint.upper) ? joint.upper : Infinity,
+      });
+    });
+    const legs = ['left', 'right'].map(side => ({
+      hip: joints.get(`${side}_hip_pitch_joint`),
+      knee: joints.get(`${side}_knee_joint`),
+      ankle: joints.get(`${side}_ankle_pitch_joint`) ?? joints.get(`${side}_ankle_joint`),
+      shoulder: joints.get(`${side}_shoulder_pitch_joint`),
+    }));
+    if (!legs.every(({ hip, knee, ankle }) => hip && knee && ankle)) return null;
+    const bounds = new THREE.Box3().setFromObject(model);
+    const height = bounds.max.y - bounds.min.y;
+    if (!Number.isFinite(height) || height <= 0) return null;
+    return new ImportedHumanoidRig(scene, model, legs, joints.size, bounds.min.y, height);
+  }
+
+  constructor(scene, model, legs, jointCount, baseY, height) {
+    const { title } = model.userData.open_robots;
+    this.name = typeof title === 'string' && title.trim() ? title.trim().slice(0, 64) : 'Imported humanoid';
+    this.jointCount = jointCount;
+    this.legs = legs;
+    this.baseY = baseY;
+    this.pelvisY = model.getWorldPosition(new THREE.Vector3()).y;
+    // The Open Robots GLBs preserve URDF's local +X heading under a Y-up root.
+    const forward = new THREE.Vector3(1, 0, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion()));
+    this.headingOffset = Math.atan2(forward.z, forward.x);
+    const radius = THREE.MathUtils.clamp(height * 0.16, 0.16, 0.4);
+    this.capsule = { radius, height: Math.max(0.2, height * 0.94 - radius * 2) };
+    this.space = new THREE.Group();
+    this.space.add(scene);
+    this.rotation = new THREE.Quaternion();
+    this.reset();
+  }
+
+  reset() {
+    this.phase = 0;
+    this.stride = 0;
+    this.air = 0;
+  }
+
+  pose(joint, angle) {
+    if (!joint) return;
+    const limited = THREE.MathUtils.clamp(angle, joint.min, joint.max);
+    joint.node.quaternion.copy(joint.rest).multiply(this.rotation.setFromAxisAngle(joint.axis, limited));
+  }
+
+  animate(controller, dt) {
+    const [x, y, z] = controller.position;
+    this.space.position.set(x, y - this.baseY, z);
+    this.space.rotation.y = controller.yaw + this.headingOffset;
+
+    this.stride = THREE.MathUtils.damp(this.stride, Math.min(1, controller.speed / 0.7), 12, dt);
+    if (controller.speed > 0.02) {
+      this.phase += dt * 2 * Math.PI * (0.55 + 0.67 * controller.speed) * controller.direction;
+    }
+    const rising = controller.verticalSpeed > 0 || this.air > 0;
+    const jumpBend = controller.grounded || !rising ? 0 : Math.sin(Math.PI * Math.min(1, controller.airTime / JUMP_CYCLE));
+    this.air = THREE.MathUtils.damp(this.air, jumpBend, 22, dt);
+    const walk = this.stride * (1 - this.air);
+
+    this.legs.forEach(({ hip, knee, ankle, shoulder }, side) => {
+      const phase = this.phase + side * Math.PI;
+      const swing = Math.sin(phase) * walk;
+      const lift = Math.max(0, Math.cos(phase)) * walk;
+      this.pose(hip, -0.33 * swing - 0.10 * lift - 0.39 * this.air);
+      this.pose(knee, 0.48 * lift + 0.78 * this.air);
+      this.pose(ankle, 0.17 * swing - 0.23 * lift - 0.30 * this.air);
+      this.pose(shoulder, 0.21 * swing - 0.37 * this.air);
+    });
+  }
+
+  get position() {
+    const { x, y, z } = this.space.position;
+    return [x, y + this.pelvisY, z];
+  }
+}

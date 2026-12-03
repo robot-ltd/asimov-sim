@@ -21,11 +21,12 @@ export class PhysY {
     this.material = this.physics.createMaterial(0.65, 0.6, 0.08);
     this.delta = new px.PxVec3(0, 0, 0);
     this.filters = new px.PxControllerFilters();
+    this.characters = new Set();
   }
 
-  load({ boxes, spawn, groundY = 0 }) {
+  load({ boxes, groundY = 0 }) {
     const px = this.px;
-    this.controller?.release();
+    for (const character of this.characters) this.removeCharacter(character);
     this.manager?.release();
     this.scene?.release();
     for (const actor of this.actors ?? []) actor.release();
@@ -43,15 +44,25 @@ export class PhysY {
     for (const { center, size } of boxes) this.addBox(center, size);
 
     this.manager = px.CreateControllerManager(this.scene);
+  }
+
+  addCharacter(spawn, { radius = RADIUS, height = CYLINDER } = {}) {
+    const px = this.px;
     const capsule = new px.PxCapsuleControllerDesc();
-    capsule.height = CYLINDER;
-    capsule.radius = RADIUS;
+    capsule.height = height;
+    capsule.radius = radius;
     capsule.stepOffset = 0.14;
     capsule.contactOffset = SKIN;
     capsule.material = this.material;
-    this.controller = this.manager.createController(capsule);
+    const controller = this.manager.createController(capsule);
     px.destroy(capsule);
-    this.reset(spawn);
+    const character = new Character(this, controller, spawn);
+    this.characters.add(character);
+    return character;
+  }
+
+  removeCharacter(character) {
+    if (this.characters.delete(character)) character.controller.release();
   }
 
   addBox(center, size) {
@@ -70,8 +81,21 @@ export class PhysY {
     for (const object of [shapeFlags, position, transform, dimensions]) px.destroy(object);
   }
 
+  step(dt) {
+    this.scene.simulate(dt);
+    this.scene.fetchResults(true);
+  }
+}
+
+class Character {
+  constructor(physics, controller, spawn) {
+    this.physics = physics;
+    this.controller = controller;
+    this.reset(spawn);
+  }
+
   reset(spawn) {
-    const px = this.px;
+    const { px } = this.physics;
     const foot = new px.PxExtendedVec3(spawn[0], spawn[1] + 0.001, spawn[2]);
     this.controller.setFootPosition(foot);
     this.controller.invalidateCache();
@@ -82,9 +106,10 @@ export class PhysY {
     this.grounded = false;
     this.airTime = 0;
     this.speed = 0;
+    this.direction = 1;
   }
 
-  step(dt, { forward, turn, jump }) {
+  move(dt, { forward, turn, jump }) {
     this.yaw += turn * dt;
     if (jump && this.grounded) {
       this.verticalSpeed = 3.6;
@@ -92,11 +117,11 @@ export class PhysY {
       this.airTime = 0;
     }
     this.verticalSpeed -= 9.81 * dt;
-    this.delta.x = Math.cos(this.yaw) * forward * dt;
-    this.delta.y = this.verticalSpeed * dt;
-    this.delta.z = -Math.sin(this.yaw) * forward * dt;
-    const px = this.px;
-    const flags = this.controller.move(this.delta, 0.0001, dt, this.filters);
+    const { px, delta, filters } = this.physics;
+    delta.x = Math.cos(this.yaw) * forward * dt;
+    delta.y = this.verticalSpeed * dt;
+    delta.z = -Math.sin(this.yaw) * forward * dt;
+    const flags = this.controller.move(delta, 0.0001, dt, filters);
     this.grounded = flags.isSet(px.PxControllerCollisionFlagEnum.eCOLLISION_DOWN);
     if (this.grounded || flags.isSet(px.PxControllerCollisionFlagEnum.eCOLLISION_UP)) this.verticalSpeed = 0;
     this.airTime = this.grounded ? 0 : this.airTime + dt;
@@ -106,7 +131,6 @@ export class PhysY {
     this.position[1] = foot.y;
     this.position[2] = foot.z;
     this.speed = Math.hypot(foot.x - x, foot.z - z) / dt;
-    this.scene.simulate(dt);
-    this.scene.fetchResults(true);
+    if (forward !== 0) this.direction = Math.sign(forward);
   }
 }
