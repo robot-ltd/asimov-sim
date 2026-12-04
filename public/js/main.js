@@ -10,8 +10,14 @@ const modeButtons = [...document.querySelectorAll('[data-mode]')];
 const sceneButtons = [...document.querySelectorAll('[data-scene]')];
 const cameraButtons = [...document.querySelectorAll('[data-camera]')];
 const moveButtons = [...document.querySelectorAll('[data-key]')];
-const jumpButton = moveButtons.find(button => button.dataset.key === 'Space');
+const jumpButtons = moveButtons.filter(button => button.dataset.key === 'Space');
 const policyButton = modeButtons.find(button => button.dataset.mode === 'policy');
+const touchEntry = $('enterTouch');
+const touchExit = $('exitTouch');
+const touchControls = $('touchControls');
+const touchStick = $('touchStick');
+const touchSwitch = $('touchSwitch');
+const outsideViewport = document.querySelectorAll('.topbar, .workspace-heading, .inspector, footer');
 const robotName = document.querySelector('.robot-card h2');
 const robotDetail = document.querySelector('.robot-card p');
 const robotPicker = document.createElement('div');
@@ -30,6 +36,7 @@ cycleKey.setAttribute('aria-hidden', 'true');
 robotPicker.append(robotSelector, cycleKey);
 robotName.after(robotPicker);
 const robotLabel = $('robotLabel');
+const robotLabelToggle = $('toggleRobotLabel');
 const robotLabelName = document.createTextNode('Unitree H1');
 robotLabel.replaceChildren(robotLabel.firstElementChild, robotLabelName);
 const STEP = 0.02;
@@ -46,12 +53,14 @@ const held = new Set();
 const pointers = new Map();
 const aliases = { ArrowUp: 'KeyW', ArrowLeft: 'KeyA', ArrowDown: 'KeyS', ArrowRight: 'KeyD' };
 const movementKeys = new Set(moveButtons.map(button => button.dataset.key));
+const joystick = { pointer: null, forward: 0, turn: 0 };
 
 let renderer, camera, controls, world, rig, physy, policy, robotAsset;
 let environments, h1Body, importedAsset, importedBody, importedRig, importedMixer;
 let activeRobotId = 'h1';
 let sceneId = 'home';
 let cameraMode = 'overview';
+let showRobotLabel = true;
 let modeId = 'rig';
 let ready = false;
 let running = true;
@@ -181,7 +190,36 @@ function clearInput() {
   held.clear();
   pointers.clear();
   jumpQueued = false;
+  releaseJoystick();
   syncInputs();
+}
+
+function releaseJoystick() {
+  const { pointer } = joystick;
+  if (pointer === null) return;
+  joystick.pointer = null;
+  joystick.forward = joystick.turn = 0;
+  touchStick.classList.remove('is-held');
+  touchStick.style.removeProperty('--stick-x');
+  touchStick.style.removeProperty('--stick-y');
+  if (touchStick.hasPointerCapture(pointer)) touchStick.releasePointerCapture(pointer);
+}
+
+function updateJoystick(event) {
+  const { left, top, width, height } = touchStick.getBoundingClientRect();
+  const x = event.clientX - left - width / 2;
+  const y = event.clientY - top - height / 2;
+  const distance = Math.hypot(x, y);
+  const radius = width * 0.29;
+  const deadZone = 0.14;
+  const strength = THREE.MathUtils.clamp((distance / radius - deadZone) / (1 - deadZone), 0, 1);
+  const direction = strength / (distance || 1);
+  joystick.forward = -y * direction;
+  joystick.turn = -x * direction;
+
+  const travel = Math.min(1, radius / (distance || 1));
+  touchStick.style.setProperty('--stick-x', `${x * travel}px`);
+  touchStick.style.setProperty('--stick-y', `${y * travel}px`);
 }
 
 function readInput() {
@@ -189,8 +227,8 @@ function readInput() {
   const velocity = Number($('speed').value);
   const turnRate = modeId === 'policy' ? 0.85 : 1.75;
   return {
-    forward: (active('KeyW') - active('KeyS')) * velocity,
-    turn: (active('KeyA') - active('KeyD')) * turnRate,
+    forward: THREE.MathUtils.clamp(active('KeyW') - active('KeyS') + joystick.forward, -1, 1) * velocity,
+    turn: THREE.MathUtils.clamp(active('KeyA') - active('KeyD') + joystick.turn, -1, 1) * turnRate,
     jump: jumpQueued,
   };
 }
@@ -207,7 +245,7 @@ function refreshMode() {
       : 'Unitree’s pretrained walking policy. Jump unavailable.');
   }
   $('engine').textContent = modeId === 'rig' ? 'PhysY / PhysX' : 'MuJoCo WASM';
-  jumpButton.disabled = modeId === 'policy';
+  for (const button of jumpButtons) button.disabled = modeId === 'policy';
   $('speed').max = modeId === 'rig' ? MAX_ANIMATION_SPEED : MAX_POLICY_SPEED;
   $('speed').value = modeId === 'rig' ? rigSpeed : policySpeed;
   refreshSpeed();
@@ -222,9 +260,11 @@ function refreshRobot() {
     importedOption.remove();
   }
   robotPicker.hidden = robotSelector.options.length < 2;
+  touchSwitch.disabled = robotPicker.hidden;
   robotName.hidden = !robotPicker.hidden;
   robotSelector.value = activeRobotId;
   robotLabelName.textContent = imported ? importedRig.name : 'Unitree H1';
+  $('touchRobot').textContent = robotLabelName.textContent;
   robotDetail.textContent = imported
     ? `Imported humanoid · ${importedRig.jointCount} rotary joints`
     : 'Humanoid · 10 leg joints';
@@ -244,6 +284,26 @@ function selectRobot(value) {
   refreshTransport();
   refreshTelemetry(0);
   if (cameraMode === 'follow') setCamera('follow');
+}
+
+function cycleRobot() {
+  const { options, selectedIndex } = robotSelector;
+  if (ready && options.length > 1) selectRobot(options[(selectedIndex + 1) % options.length].value);
+}
+
+function setTouchMode(enabled) {
+  clearInput();
+  document.documentElement.classList.toggle('touch-mode', enabled);
+  touchEntry.hidden = enabled;
+  touchEntry.setAttribute('aria-expanded', String(enabled));
+  touchControls.hidden = touchExit.hidden = !enabled;
+  for (const element of outsideViewport) element.inert = enabled;
+  if (enabled) {
+    if (cameraMode !== 'follow') setCamera('follow');
+    touchExit.focus({ preventScroll: true });
+  } else {
+    touchEntry.focus({ preventScroll: true });
+  }
 }
 
 function refreshSpeed() {
@@ -379,7 +439,7 @@ function updateCamera(dt) {
   }
   controls.update();
   project.set(x, y + 0.64, z).project(camera);
-  const visible = cameraMode !== 'follow' && Math.abs(project.x) < 0.90 && Math.abs(project.y) < 0.87
+  const visible = showRobotLabel && Math.abs(project.x) < 0.90 && Math.abs(project.y) < 0.87
     && project.z > -1 && project.z < 1;
   robotLabel.hidden = !visible;
   if (visible) {
@@ -428,6 +488,11 @@ function issueKey(key) {
 }
 
 document.addEventListener('keydown', event => {
+  if (event.code === 'Escape' && !touchControls.hidden) {
+    event.preventDefault();
+    setTouchMode(false);
+    return;
+  }
   if (!ready || document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey
       || event.target.matches('input, select, textarea, a, [contenteditable]')) return;
   if (event.code === 'KeyR' && !event.repeat) {
@@ -436,10 +501,7 @@ document.addEventListener('keydown', event => {
   }
   if (event.code === 'KeyC' && !robotPicker.hidden) {
     event.preventDefault();
-    if (!event.repeat) {
-      const { options, selectedIndex } = robotSelector;
-      selectRobot(options[(selectedIndex + 1) % options.length].value);
-    }
+    if (!event.repeat) cycleRobot();
     return;
   }
   const key = aliases[event.code] ?? event.code;
@@ -455,6 +517,31 @@ document.addEventListener('keyup', event => {
 });
 window.addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearInput(); });
+touchEntry.addEventListener('click', () => setTouchMode(true));
+touchExit.addEventListener('click', () => setTouchMode(false));
+touchSwitch.addEventListener('click', cycleRobot);
+// Safari also exposes pinch zoom through its gesture events.
+for (const type of ['gesturestart', 'gesturechange']) {
+  document.addEventListener(type, event => {
+    if (!touchControls.hidden) event.preventDefault();
+  }, { passive: false });
+}
+touchStick.addEventListener('contextmenu', event => event.preventDefault());
+touchStick.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || joystick.pointer !== null) return;
+  joystick.pointer = event.pointerId;
+  touchStick.setPointerCapture(event.pointerId);
+  touchStick.classList.add('is-held');
+  updateJoystick(event);
+});
+touchStick.addEventListener('pointermove', event => {
+  if (event.pointerId === joystick.pointer) updateJoystick(event);
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  touchStick.addEventListener(type, event => {
+    if (event.pointerId === joystick.pointer) releaseJoystick();
+  });
+}
 for (const button of moveButtons) {
   const key = button.dataset.key;
   button.addEventListener('pointerdown', event => {
@@ -499,6 +586,10 @@ for (const button of cameraButtons) {
     if (ready) setCamera(button.dataset.camera);
   });
 }
+robotLabelToggle.addEventListener('click', () => {
+  showRobotLabel = !showRobotLabel;
+  robotLabelToggle.setAttribute('aria-pressed', String(showRobotLabel));
+});
 for (const button of modeButtons) button.addEventListener('click', () => selectMode(button.dataset.mode));
 robotSelector.addEventListener('change', () => {
   selectRobot(robotSelector.value);
@@ -642,6 +733,7 @@ async function start() {
     selectScene('home');
     refreshRobot();
     $('loading').hidden = true;
+    touchEntry.disabled = false;
     reportAt = performance.now();
     requestAnimationFrame(frame);
   } catch (error) {

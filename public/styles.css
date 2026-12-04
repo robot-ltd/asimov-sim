@@ -147,6 +147,60 @@ dialog p,.file-label{margin:10px 0;color:var(--muted);display:block}
 .dialog-actions{justify-content:flex-end}
 .accent,.accent:hover:not(:disabled){background:var(--accent);color:#241912;border-color:var(--accent)}
 .viewport-frame:fullscreen .viewport{min-height:0}
+.view-display{position:absolute;z-index:1;top:58px;right:13px;display:flex;gap:5px}
+.view-display .button{min-height:36px;gap:6px;padding:5px 9px;font-size:.78rem;background:#191b16e9}
+.view-display .label-toggle[aria-pressed="true"]{background:#4a332b;border-color:#8b5845}
+@media(any-pointer:coarse){.view-display .button{min-height:44px}}
+.touch-exit{min-height:44px;padding-inline:9px;pointer-events:auto;background:#191b16e9;font-size:.8rem}
+.touch-mode{overflow:hidden;overscroll-behavior:none}
+.touch-mode .viewport-frame{
+  --touch-top:max(12px, env(safe-area-inset-top));
+  --touch-right:max(12px, env(safe-area-inset-right));
+  --touch-bottom:max(12px, env(safe-area-inset-bottom));
+  --touch-left:max(12px, env(safe-area-inset-left));
+  position:fixed;z-index:3;inset:0;height:100vh;height:100dvh;border:0;border-radius:0;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+.touch-mode .viewport{min-height:0;touch-action:none}
+.touch-mode .viewport-frame button{touch-action:none}
+.touch-mode .scene-bar,.touch-mode .view-readout,.touch-mode .view-display,.touch-mode .axes,.touch-mode .view-hint,
+.touch-mode .sim-readout,.touch-mode #step,.touch-mode #fullscreen{display:none}
+.touch-mode .view-top,.touch-mode .view-bottom{left:var(--touch-left);right:var(--touch-right)}
+.touch-mode .view-top{top:var(--touch-top)}
+.touch-mode .view-tools button{width:44px;height:44px}
+.touch-mode .view-bottom{bottom:var(--touch-bottom);display:flex;justify-content:flex-end}
+.touch-mode .transport{
+  position:absolute;z-index:1;top:calc(var(--touch-top) + 55px);right:var(--touch-right);
+  min-height:0;padding:2px;gap:0;border:1px solid #74796a55;border-radius:6px;background:#191b16e9;
+}
+.touch-mode .transport button{width:44px;height:44px}
+.touch-controls{position:absolute;inset:0;pointer-events:none}
+.touch-robot{
+  position:absolute;top:calc(var(--touch-top) + 55px);left:var(--touch-left);
+  max-width:calc(100% - var(--touch-left) - var(--touch-right) - 108px);padding:7px 10px;
+  color:var(--ink);font-size:.85rem;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+}
+.touch-stick,.touch-actions{position:absolute;bottom:calc(var(--touch-bottom) + 36px)}
+.touch-stick{
+  left:var(--touch-left);width:clamp(88px, 28vmin, 144px);aspect-ratio:1;display:grid;place-items:center;
+  border:2px solid #fff7;border-radius:50%;background:#171915bf;opacity:.52;pointer-events:auto;touch-action:none;
+  box-shadow:inset 0 0 0 8px #ffffff16,0 3px 12px #0005;
+}
+.touch-stick.is-held{opacity:.76}
+.touch-stick span{
+  width:43%;aspect-ratio:1;border-radius:50%;border:2px solid #fff9;background:#48493d;
+  transform:translate(var(--stick-x, 0px), var(--stick-y, 0px));pointer-events:none;
+}
+.touch-stick.is-held span{background:#87533f;border-color:var(--accent)}
+.touch-actions{right:var(--touch-right);display:grid;justify-items:end;gap:6px}
+.touch-action{
+  width:clamp(62px, 17vmin, 78px);aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;padding:0 5px;border:1px solid #fff6;border-radius:50%;background:#191b16bf;
+  color:var(--ink);font-size:.72rem;line-height:1.05;text-align:center;pointer-events:auto;touch-action:none;
+}
+.touch-jump{width:clamp(68px, 19vmin, 88px);background:#673e2fd9;border-color:#f28c68b3}
+.touch-jump svg{width:23px;height:23px}
+.touch-action:is(:active,.is-held):not(:disabled){background:#a35339;border-color:var(--accent)}
 @media(max-width:810px){
   .layout{grid-template-columns:1fr}
   .viewport{min-height:clamp(360px,58vw,570px)}
@@ -167,4 +221,8 @@ dialog p,.file-label{margin:10px 0;color:var(--muted);display:block}
   .inspector{display:block}.controller-controls{border:0}.telemetry{border-top:1px solid var(--border);padding-top:14px}
   .movement{justify-content:flex-start;gap:18px}
   .view-hint{font-size:.63rem}
+}
+@media(max-width:330px){
+  .touch-exit{gap:5px;padding-inline:7px;font-size:.72rem}
+  .touch-exit svg{width:14px;height:14px}
 }
