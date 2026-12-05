@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="site.webmanifest">
   <meta name="apple-mobile-web-app-title" content="Asimov Sim">
-  <link rel="stylesheet" href="styles.css?v=9e114f1d0e0d">
+  <link rel="stylesheet" href="styles.css?v=6b013508a69f">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 </head>
 <body>
@@ -83,14 +83,10 @@
               <button type="button" data-camera="top" aria-label="Floor plan view" title="Floor plan view" aria-pressed="false"><svg><use href="#i-map"/></svg></button>
             </div>
           </div>
-          <div class="view-display">
-            <button class="button label-toggle" id="toggleRobotLabel" type="button" aria-label="Robot labels" aria-controls="robotLabel" aria-pressed="true" title="Show or hide the robot label"><svg aria-hidden="true"><use href="#i-label"/></svg> Labels</button>
-            <button class="button" id="enterTouch" type="button" aria-controls="touchControls" aria-expanded="false" disabled><svg aria-hidden="true"><use href="#i-gamepad"/></svg> Touch Mode</button>
-          </div>
           <div class="robot-label" id="robotLabel" hidden><span class="dot"></span> Unitree H1</div>
           <div class="view-overlay view-bottom">
-            <div class="axes" aria-label="World axes, Y up"><span class="axis-y">Y</span><span class="axis-x">X</span><span class="axis-z">Z</span><i></i></div>
-            <span class="view-hint"><span>Drag to orbit <b aria-hidden="true">·</b></span> <span>Scroll to zoom</span></span>
+            <button class="button label-toggle" id="toggleRobotLabel" type="button" aria-label="Robot labels" aria-controls="robotLabel" aria-pressed="true" title="Show or hide the robot label"><svg aria-hidden="true"><use href="#i-label"/></svg> Labels</button>
+            <button class="button" id="enterTouch" type="button" aria-controls="touchControls" aria-expanded="false" disabled><svg aria-hidden="true"><use href="#i-gamepad"/></svg> Touch Mode</button>
             <img class="view-watermark" src="assets/as-watermark.svg" alt="" width="48" height="32">
           </div>
           <div class="touch-controls" id="touchControls" role="group" aria-label="Touch controls" hidden>
