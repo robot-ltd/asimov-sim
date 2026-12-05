@@ -188,12 +188,13 @@ dialog p,.file-label{margin:10px 0;color:var(--muted);display:block}
   transform:translate(var(--stick-x, 0px), var(--stick-y, 0px));pointer-events:none;
 }
 .touch-stick.is-held span{background:#87533f;border-color:var(--accent)}
-.touch-actions{right:var(--touch-right);display:grid;justify-items:end;gap:6px}
+.touch-actions{right:var(--touch-right);display:grid;justify-items:end;gap:6px;pointer-events:auto;touch-action:none}
 .touch-action{
   width:clamp(62px, 17vmin, 78px);aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:3px;padding:0 5px;border:1px solid #fff6;border-radius:50%;background:#191b16bf;
   color:var(--ink);font-size:.72rem;line-height:1.05;text-align:center;pointer-events:auto;touch-action:none;
 }
+.touch-action:disabled{pointer-events:none}
 .touch-jump{width:clamp(68px, 19vmin, 88px);background:#673e2fd9;border-color:#f28c68b3}
 .touch-jump svg{width:23px;height:23px}
 .touch-action:is(:active,.is-held):not(:disabled){background:#a35339;border-color:var(--accent)}

@@ -17,6 +17,7 @@ const touchExit = $('exitTouch');
 const touchControls = $('touchControls');
 const touchStick = $('touchStick');
 const touchSwitch = $('touchSwitch');
+const touchActions = touchControls.querySelector('.touch-actions');
 const outsideViewport = document.querySelectorAll('.topbar, .workspace-heading, .inspector, footer');
 const robotName = document.querySelector('.robot-card h2');
 const robotDetail = document.querySelector('.robot-card p');
@@ -526,6 +527,10 @@ for (const type of ['gesturestart', 'gesturechange']) {
     if (!touchControls.hidden) event.preventDefault();
   }, { passive: false });
 }
+// Safari can still interpret taps on the stick or a disabled control as page zoom.
+touchControls.addEventListener('touchstart', event => {
+  if (touchStick.contains(event.target) || event.target === touchActions) event.preventDefault();
+}, { passive: false });
 touchStick.addEventListener('contextmenu', event => event.preventDefault());
 touchStick.addEventListener('pointerdown', event => {
   if (event.button !== 0 || joystick.pointer !== null) return;
