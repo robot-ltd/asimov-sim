@@ -4,6 +4,8 @@ import { STLLoader } from '../vendor/three/loaders/STLLoader.js';
 const RUN_CYCLE = 0.92;
 const JUMP_CYCLE = 0.71;
 const HIP_HEIGHT = 1.018;
+const TURN_CYCLE_ANGLE = 0.9;
+const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
 const REST = [0, 0, -0.10, 0.18, -0.08, 0, 0, -0.10, 0.18, -0.08];
 const shell = new THREE.MeshStandardMaterial({ color: 0x444a4e, roughness: 0.42, metalness: 0.43 });
@@ -30,6 +32,60 @@ export async function loadRobotAsset() {
 }
 
 export const loadWeights = () => fetchAsset('policy.f32', 'arrayBuffer');
+
+class TurnGait {
+  reset() {
+    this.rate = 0;
+    this.phase = 0;
+  }
+
+  update(controller, stride, dt) {
+    this.rate = THREE.MathUtils.damp(this.rate, controller.grounded ? (controller.turnRate ?? 0) : 0, 16, dt);
+    this.phase = (this.phase + Math.abs(this.rate) * dt / TURN_CYCLE_ANGLE) % 1;
+    return controller.grounded ? Math.min(1, Math.abs(this.rate) / 1.5) * (1 - 0.8 * stride) : 0;
+  }
+
+  foot(side) {
+    return turnFoot(this.phase, side, Math.sign(this.rate));
+  }
+}
+
+function turnFoot(fraction, side, direction) {
+  const phase = (fraction + (direction < 0 ? 1 - side : side) / 2) % 1;
+  const swing = Math.min(1, phase * 2);
+  const travel = THREE.MathUtils.smoothstep(swing, 0, 1);
+  return {
+    // During stance, counter-rotate the foot by the angle the pelvis has turned.
+    yaw: direction * TURN_CYCLE_ANGLE * (travel - phase - 0.25),
+    lift: Math.sin(Math.PI * swing) ** 2,
+  };
+}
+
+function buildTurningLeg(joints) {
+  const [hipYaw, hipRoll, hipPitch, knee, ankle] = joints;
+  const yawPivot = hipYaw.bone.position;
+  const rollPivot = hipRoll.bone.position;
+  const pitchPivot = hipPitch.bone.position;
+  const upper = -knee.bone.position.z;
+  const lower = -ankle.bone.position.z;
+  const restAnkle = yawPivot.clone().add(rollPivot).add(pitchPivot);
+  restAnkle.x -= upper * Math.sin(REST[2]) + lower * Math.sin(REST[2] + REST[3]);
+  restAnkle.z -= upper * Math.cos(REST[2]) + lower * Math.cos(REST[2] + REST[3]);
+  return { yawPivot, rollPivot, pitchPivot, upper, lower, restAnkle };
+}
+
+function turnAngles({ yawPivot, rollPivot, pitchPivot, upper, lower, restAnkle }, { yaw, lift }, target) {
+  // Solve the turn step from the ankle target in pelvis space.
+  target.copy(restAnkle).applyAxisAngle(AXIS_Z, yaw);
+  target.z += 0.07 * lift;
+  target.sub(yawPivot).applyAxisAngle(AXIS_Z, -yaw).sub(rollPivot);
+  const roll = Math.atan2(target.y, -target.z) - Math.asin(pitchPivot.y / Math.hypot(target.y, target.z));
+  target.applyAxisAngle(AXIS_X, -roll).sub(pitchPivot);
+  const cosine = (target.lengthSq() - upper ** 2 - lower ** 2) / (2 * upper * lower);
+  const knee = Math.acos(THREE.MathUtils.clamp(cosine, -1, 1));
+  const hip = Math.atan2(-target.x, -target.z) - Math.atan2(lower * Math.sin(knee), upper + lower * Math.cos(knee));
+  return [yaw, roll, hip, knee, -hip - knee];
+}
 
 function makeClip(name, duration, targets, getAngles) {
   const samples = 24;
@@ -77,7 +133,15 @@ export class H1Rig {
       return [0, 0, -0.10 - 0.42 * bend, 0.18 + 0.91 * bend, -0.08 - 0.27 * bend,
         0, 0, -0.10 - 0.42 * bend, 0.18 + 0.91 * bend, -0.08 - 0.27 * bend, -0.58 * bend, -0.58 * bend];
     })).play();
-    this.actions = [this.idle, this.walk, this.jump];
+    this.turnGait = new TurnGait();
+    const turnLegs = [this.joints.slice(0, 5), this.joints.slice(5, 10)].map(buildTurningLeg);
+    const turnTarget = new THREE.Vector3();
+    const makeTurn = (name, direction) => this.mixer.clipAction(makeClip(name, 1, targets, fraction => [
+      ...turnLegs.flatMap((leg, side) => turnAngles(leg, turnFoot(fraction, side, direction), turnTarget)), 0, 0,
+    ])).play();
+    this.turnLeft = makeTurn('Turn left', 1);
+    this.turnRight = makeTurn('Turn right', -1);
+    this.actions = [this.idle, this.walk, this.jump, this.turnLeft, this.turnRight];
     this.reset();
   }
 
@@ -123,6 +187,7 @@ export class H1Rig {
     this.jump.time = 0;
     this.stride = 0;
     this.air = 0;
+    this.turnGait.reset();
   }
 
   animate(controller, dt) {
@@ -132,8 +197,13 @@ export class H1Rig {
     this.air = THREE.MathUtils.damp(this.air, Number(jumping), 18, dt);
     this.walk.time = (this.walk.time + dt * (0.45 + 0.54 * controller.speed)) % RUN_CYCLE;
     this.jump.time = Math.min(controller.airTime, JUMP_CYCLE - 0.001);
-    this.idle.setEffectiveWeight((1 - this.air) * (1 - this.stride));
-    this.walk.setEffectiveWeight((1 - this.air) * this.stride);
+    const turn = this.turnGait.update(controller, this.stride, dt) * (1 - this.air);
+    const baseWeight = 1 - this.air - turn;
+    this.turnLeft.time = this.turnRight.time = this.turnGait.phase;
+    this.turnLeft.setEffectiveWeight(this.turnGait.rate >= 0 ? turn : 0);
+    this.turnRight.setEffectiveWeight(this.turnGait.rate < 0 ? turn : 0);
+    this.idle.setEffectiveWeight(baseWeight * (1 - this.stride));
+    this.walk.setEffectiveWeight(baseWeight * this.stride);
     this.jump.setEffectiveWeight(this.air);
     this.mixer.update(0);
     this.root.position.set(x, -z, y + HIP_HEIGHT + 0.022 * this.stride * Math.cos(this.walk.time * 4 * Math.PI / RUN_CYCLE));
@@ -176,6 +246,7 @@ export class ImportedHumanoidRig {
       });
     });
     const legs = ['left', 'right'].map(side => ({
+      yaw: joints.get(`${side}_hip_yaw_joint`),
       hip: joints.get(`${side}_hip_pitch_joint`),
       knee: joints.get(`${side}_knee_joint`),
       ankle: joints.get(`${side}_ankle_pitch_joint`) ?? joints.get(`${side}_ankle_joint`),
@@ -203,6 +274,7 @@ export class ImportedHumanoidRig {
     this.space = new THREE.Group();
     this.space.add(scene);
     this.rotation = new THREE.Quaternion();
+    this.turnGait = new TurnGait();
     this.reset();
   }
 
@@ -210,6 +282,7 @@ export class ImportedHumanoidRig {
     this.phase = 0;
     this.stride = 0;
     this.air = 0;
+    this.turnGait.reset();
   }
 
   pose(joint, angle) {
@@ -230,15 +303,20 @@ export class ImportedHumanoidRig {
     const rising = controller.verticalSpeed > 0 || this.air > 0;
     const jumpBend = controller.grounded || !rising ? 0 : Math.sin(Math.PI * Math.min(1, controller.airTime / JUMP_CYCLE));
     this.air = THREE.MathUtils.damp(this.air, jumpBend, 22, dt);
-    const walk = this.stride * (1 - this.air);
+    const turn = this.turnGait.update(controller, this.stride, dt) * (1 - this.air);
+    const walk = this.stride * (1 - this.air) * (1 - turn);
 
-    this.legs.forEach(({ hip, knee, ankle, shoulder }, side) => {
+    this.legs.forEach(({ yaw, hip, knee, ankle, shoulder }, side) => {
       const phase = this.phase + side * Math.PI;
       const swing = Math.sin(phase) * walk;
       const lift = Math.max(0, Math.cos(phase)) * walk;
-      this.pose(hip, -0.33 * swing - 0.10 * lift - 0.39 * this.air);
-      this.pose(knee, 0.48 * lift + 0.78 * this.air);
-      this.pose(ankle, 0.17 * swing - 0.23 * lift - 0.30 * this.air);
+      const step = this.turnGait.foot(side);
+      const turnLift = step.lift * turn;
+      const turnSwing = step.yaw * turn * (side === 0 ? 0.3 : -0.3);
+      this.pose(yaw, step.yaw * turn);
+      this.pose(hip, -0.33 * swing - 0.10 * lift + turnSwing - 0.19 * turnLift - 0.39 * this.air);
+      this.pose(knee, 0.48 * lift + 0.38 * turnLift + 0.78 * this.air);
+      this.pose(ankle, 0.17 * swing - 0.23 * lift - turnSwing - 0.19 * turnLift - 0.30 * this.air);
       this.pose(shoulder, 0.21 * swing - 0.37 * this.air);
     });
   }

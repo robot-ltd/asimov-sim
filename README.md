@@ -28,13 +28,14 @@ The existing files are the deployable build. The browser uses local vendored dep
 
 ## Drive the H1
 
+- The viewport previews Residential Lab. Select **Start Asimov Sim** to load the H1, physics engines and walking policy.
 - Hold **W / S** to move forward or backward and **A / D** to turn. Arrow keys and the on-screen pad work too.
 - On a phone, tap **Touch Mode** in the viewport. Drag the left joystick up or down to walk and sideways to turn. Use **Jump** and **Switch robot** on the right, then tap **Exit Touch Mode** to return to the simulator layout.
 - In **Animation**, press **Space** or **Jump**. PhysY wraps the CPU PhysX WASM character controller for gravity, jumping and collisions. three.js animates the H1 rig and compatible imported humanoids. Animation mode uses kinematic locomotion.
 - Import an annotated humanoid from the **Open Robots** collection, such as LimX Oli or LimX Luna, to select it for movement automatically. Press **C** to cycle through the controllable robots in the scene, or choose one in the **Robot controller** selector. The movement controls, follow camera and telemetry use the selected robot.
-- Select **RL policy** to drive the matching model with Unitree’s released flat-ground H1 checkpoint. MuJoCo steps the articulated robot at 500 Hz. The JavaScript LSTM evaluates observations and updates its joint targets at 50 Hz. The policy can lose its balance against furniture or when leaving the house platform. Reset after a fall, or use **Test floor** for clear-ground walking. The policy was trained for locomotion, and Jump is available in Animation.
+- The simulator starts in **RL policy** mode, which drives the matching model with Unitree’s released flat-ground H1 checkpoint. MuJoCo steps the articulated robot at 500 Hz. The JavaScript LSTM evaluates observations and updates its joint targets at 50 Hz. The policy can lose its balance against furniture or when leaving the house platform. Reset after a fall, or use **Test floor** for clear-ground walking. The policy was trained for locomotion, and Jump is available in Animation.
 - Drag to orbit, scroll to zoom, or select the follow camera or floor plan view. Use **R** or the reset button to return to the scene’s spawn. Pause and step advance the simulation in 20 ms increments.
-- Toggle **Labels** in the viewport to show or hide the name above the selected robot. Choose this setting before entering Touch Mode.
+- **Labels** are off by default. Toggle them in the viewport to show the name above the selected robot. Choose this setting before entering Touch Mode.
 
 ![LimX Luna and Unitree H1 standing on the Test Floor with Luna selected in the robot controller](docs/media/test-floor.webp)
 

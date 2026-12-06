@@ -11,10 +11,10 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="site.webmanifest">
   <meta name="apple-mobile-web-app-title" content="Asimov Sim">
-  <link rel="stylesheet" href="styles.css?v=2a418a7ee010">
+  <link rel="stylesheet" href="styles.css?v=0f0bc2e7a60b">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 </head>
-<body>
+<body class="sim-standby">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-house" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></symbol>
     <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5m8 4.5v9"/></symbol>
@@ -59,21 +59,29 @@
         <h1 id="sceneTitle">Residential Lab</h1>
         <p id="sceneDescription">A furnished single-storey home for testing humanoid locomotion.</p>
       </div>
-      <button class="button asset-button" id="openImport" type="button"><svg><use href="#i-upload"/></svg> Import asset</button>
+      <button class="button asset-button" id="openImport" type="button" data-start-gated><svg><use href="#i-upload"/></svg> Import asset</button>
     </div>
     <div class="layout">
       <section class="viewport-frame panel" id="viewFrame" aria-label="Simulation viewport">
         <div class="scene-bar">
           <div class="panel-heading"><svg><use href="#i-box"/></svg> Scene viewport</div>
-          <div id="scenes" class="scenes" role="group" aria-label="Environment">
+          <div id="scenes" class="scenes" role="group" aria-label="Environment" data-start-gated>
             <button type="button" data-scene="home" aria-pressed="true"><svg><use href="#i-house"/></svg> <span>Residence</span></button>
             <button type="button" data-scene="flat" aria-pressed="false"><svg><use href="#i-box"/></svg> <span>Test floor</span></button>
             <button type="button" data-scene="imported" aria-pressed="false" hidden>Imported</button>
           </div>
         </div>
         <div class="viewport" id="viewport">
-          <div id="view" aria-label="Interactive 3D view"></div>
-          <div class="loading" id="loading" role="status"><img src="assets/mark.svg?v=b808d4b5a6ca" alt="" width="42" height="42"><strong id="loadTitle">Starting Asimov Sim</strong><span id="loadDetail">Loading local physics and the H1 rig…</span><button class="button" id="retry" type="button" hidden>Reload simulator</button></div>
+          <div id="view" aria-label="Interactive 3D view" tabindex="-1"></div>
+          <div class="loading" id="loading">
+            <img src="assets/mark.svg?v=b808d4b5a6ca" alt="" width="42" height="42">
+            <button class="button start-button" id="startSim" type="button">Start Asimov Sim</button>
+            <div class="load-status" id="loadStatus" role="status" tabindex="-1" hidden>
+              <strong id="loadTitle">Starting Asimov Sim</strong>
+              <span id="loadDetail">Loading local physics and the H1 rig…</span>
+            </div>
+            <button class="button" id="retry" type="button" hidden>Reload simulator</button>
+          </div>
           <div class="view-overlay view-top">
             <span class="glass view-readout"><span class="dot"></span><span id="cameraLabel">PERSPECTIVE</span></span>
             <button class="button touch-exit" id="exitTouch" type="button" hidden><svg aria-hidden="true"><use href="#i-close"/></svg> Exit Touch Mode</button>
@@ -85,7 +93,7 @@
           </div>
           <div class="robot-label" id="robotLabel" hidden><span class="dot"></span> Unitree H1</div>
           <div class="view-overlay view-bottom">
-            <button class="button label-toggle" id="toggleRobotLabel" type="button" aria-label="Robot labels" aria-controls="robotLabel" aria-pressed="true" title="Show or hide the robot label"><svg aria-hidden="true"><use href="#i-label"/></svg> Labels</button>
+            <button class="button label-toggle" id="toggleRobotLabel" type="button" aria-label="Robot labels" aria-controls="robotLabel" aria-pressed="false" title="Show or hide the robot label"><svg aria-hidden="true"><use href="#i-label"/></svg> Labels</button>
             <button class="button" id="enterTouch" type="button" aria-controls="touchControls" aria-expanded="false" disabled><svg aria-hidden="true"><use href="#i-gamepad"/></svg> Touch Mode</button>
             <img class="view-watermark" src="assets/as-watermark.svg" alt="" width="48" height="32">
           </div>
@@ -94,18 +102,23 @@
             <div class="touch-stick" id="touchStick" aria-hidden="true"><span></span></div>
             <div class="touch-actions">
               <button class="touch-action" id="touchSwitch" type="button" disabled><svg aria-hidden="true"><use href="#i-switch"/></svg> Switch robot</button>
-              <button class="touch-action touch-jump" type="button" data-key="Space"><svg aria-hidden="true"><use href="#i-up"/></svg> Jump</button>
+              <button class="touch-action touch-jump" type="button" data-key="Space" disabled><svg aria-hidden="true"><use href="#i-up"/></svg> Jump</button>
             </div>
           </div>
         </div>
         <div class="transport">
-          <div class="transport-actions">
+          <div class="transport-actions" data-start-gated>
             <button class="run-button" id="run" type="button" title="Pause or resume simulation" aria-label="Pause simulation"><svg><use href="#i-pause"/></svg></button>
             <button class="icon-button" id="reset" type="button" title="Reset simulation (R)" aria-label="Reset simulation"><svg><use href="#i-reset"/></svg></button>
             <button class="icon-button" id="step" type="button" title="Advance one frame while paused" aria-label="Advance one frame" disabled><svg><use href="#i-step"/></svg></button>
           </div>
-          <div class="sim-readout"><span id="stateText">STARTING</span><span id="time">00:00.00</span></div>
+          <div class="sim-readout"><span id="stateText">STANDBY</span><span id="time">00:00.00</span></div>
           <button class="icon-button expand" id="fullscreen" type="button" title="Toggle fullscreen" aria-label="Toggle fullscreen"><svg><use href="#i-expand"/></svg></button>
+        </div>
+        <div class="start-hint glass" id="startHint" hidden>
+          <p role="alert">Start the simulator to use these controls.</p>
+          <button class="button start-button" id="startFromHint" type="button">Start Asimov Sim</button>
+          <button class="icon-button" id="dismissStartHint" type="button" aria-label="Dismiss start hint"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
         </div>
       </section>
 
@@ -120,29 +133,31 @@
         </div>
         <section class="controller-controls">
           <h3>LOCOMOTION MODE</h3>
-          <div class="mode-switch" role="group" aria-label="Locomotion mode">
-            <button type="button" data-mode="rig" aria-pressed="true"><svg><use href="#i-walk"/></svg> Animation</button>
-            <button type="button" data-mode="policy" aria-pressed="false"><svg><use href="#i-policy"/></svg> RL policy</button>
+          <div class="mode-switch" role="group" aria-label="Locomotion mode" data-start-gated>
+            <button type="button" data-mode="rig" aria-pressed="false"><svg><use href="#i-walk"/></svg> Animation</button>
+            <button type="button" data-mode="policy" aria-pressed="true"><svg><use href="#i-policy"/></svg> RL policy</button>
           </div>
-          <p class="mode-detail" id="modeDetail" aria-live="polite">Rigged walk and jump with PhysX collisions.</p>
+          <p class="mode-detail" id="modeDetail" aria-live="polite">Unitree’s pretrained walking policy. Jump unavailable.</p>
           <div class="section-rule"></div>
           <div class="controls-heading"><h3>MOVEMENT</h3><span>Hold to move</span></div>
-          <div class="movement">
+          <div class="movement" data-start-gated>
             <div class="direction-pad" role="group" aria-label="Walking controls">
               <button type="button" data-key="KeyW" aria-label="Walk forward">W</button>
               <button type="button" data-key="KeyA" aria-label="Turn left">A</button>
               <button type="button" data-key="KeyS" aria-label="Walk backwards">S</button>
               <button type="button" data-key="KeyD" aria-label="Turn right">D</button>
             </div>
-            <button type="button" data-key="Space" class="jump"><svg><use href="#i-up"/></svg> Jump <kbd>SPACE</kbd></button>
+            <button type="button" data-key="Space" class="jump" disabled><svg><use href="#i-up"/></svg> Jump <kbd>SPACE</kbd></button>
           </div>
-          <label class="speed-label" for="speed"><span>Walk speed</span><output id="speedValue">0.8 m/s</output></label>
-          <input id="speed" type="range" min="0.2" max="1.4" value="0.8" step="0.1">
+          <div data-start-gated>
+            <label class="speed-label" for="speed"><span>Walk speed</span><output id="speedValue">0.9 m/s</output></label>
+            <input id="speed" type="range" min="0.2" max="0.9" value="0.9" step="0.1" disabled>
+          </div>
         </section>
         <section class="telemetry">
           <h3><span class="dot"></span> LIVE TELEMETRY</h3>
           <dl>
-            <div><dt>Physics</dt><dd id="engine">PhysY / PhysX</dd></div>
+            <div><dt>Physics</dt><dd id="engine">MuJoCo WASM</dd></div>
             <div><dt>Frame rate</dt><dd id="fps">—</dd></div>
             <div><dt>Pelvis height</dt><dd id="height">—</dd></div>
             <div><dt>Position X / Z</dt><dd id="position">—</dd></div>
@@ -188,6 +203,73 @@
     <div class="dialog-actions"><button class="button" id="removeAsset" type="button" hidden>Clear imports</button><button class="button accent" id="importAsset" type="button" disabled>Import</button></div>
   </dialog>
 
-  <script type="module" src="js/main.js?v=35c35d9391f2"></script>
+  <script type="module">
+    const startButton = document.getElementById('startSim');
+    const loading = document.getElementById('loading');
+    const loadStatus = document.getElementById('loadStatus');
+    const retry = document.getElementById('retry');
+    const infoDialog = document.getElementById('infoDialog');
+    const startHint = document.getElementById('startHint');
+    const startFromHint = document.getElementById('startFromHint');
+    let hintTrigger;
+
+    for (const id of ['help', 'license']) {
+      document.getElementById(id).addEventListener('click', () => infoDialog.showModal());
+    }
+    for (const close of document.querySelectorAll('dialog .close')) {
+      close.addEventListener('click', () => close.closest('dialog').close());
+    }
+    retry.addEventListener('click', () => location.reload());
+
+    document.addEventListener('click', event => {
+      if (startButton.hidden || !event.target.closest('[data-start-gated]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      hintTrigger = event.target.closest('button');
+      startHint.hidden = false;
+      if (event.detail === 0) startFromHint.focus({ preventScroll: true });
+    }, { capture: true });
+    function dismissStartHint() {
+      startHint.hidden = true;
+      hintTrigger?.focus({ preventScroll: true });
+    }
+    document.getElementById('dismissStartHint').addEventListener('click', dismissStartHint);
+    startHint.addEventListener('keydown', event => {
+      if (event.key === 'Escape') dismissStartHint();
+    });
+    startFromHint.addEventListener('click', () => {
+      startButton.scrollIntoView({ block: 'center' });
+      startButton.click();
+    });
+
+    const preview = import('./js/main.js?v=8c829faf9b16').then(simulator => {
+      simulator.preparePreview();
+      loading.classList.add('has-preview');
+      return { simulator };
+    }).catch(error => ({ error }));
+
+    startButton.addEventListener('click', async () => {
+      startButton.hidden = true;
+      startHint.hidden = true;
+      document.body.classList.remove('sim-standby');
+      loadStatus.hidden = false;
+      loadStatus.focus({ preventScroll: true });
+      document.getElementById('stateText').textContent = 'STARTING';
+      try {
+        const { simulator, error } = await preview;
+        if (!simulator) throw error;
+        await simulator.start();
+        const moveFocus = document.activeElement === loadStatus;
+        loading.hidden = true;
+        if (moveFocus) document.getElementById('view').focus({ preventScroll: true });
+      } catch (error) {
+        console.error(error);
+        document.getElementById('loadTitle').textContent = 'Simulation could not start';
+        document.getElementById('loadDetail').textContent = error?.message || String(error);
+        document.getElementById('stateText').textContent = 'ERROR';
+        retry.hidden = false;
+      }
+    }, { once: true });
+  </script>
 </body>
 </html>

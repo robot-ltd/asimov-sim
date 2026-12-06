@@ -102,6 +102,7 @@ class Character {
     px.destroy(foot);
     this.position = [...spawn];
     this.yaw = 0;
+    this.turnRate = 0;
     this.verticalSpeed = 0;
     this.grounded = false;
     this.airTime = 0;
@@ -110,6 +111,7 @@ class Character {
   }
 
   move(dt, { forward, turn, jump }) {
+    this.turnRate = turn;
     this.yaw += turn * dt;
     if (jump && this.grounded) {
       this.verticalSpeed = 3.6;

@@ -2,8 +2,6 @@ import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/controls/OrbitControls.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { buildFlat, buildHome, buildImported } from './environment.js';
-import { H1Rig, ImportedHumanoidRig, loadRobotAsset, loadWeights } from './robot.js?v=cc88fd5841de';
-import { PhysY } from './physy.js?v=45798cce68ab';
 
 const $ = id => document.getElementById(id);
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
@@ -56,12 +54,12 @@ const aliases = { ArrowUp: 'KeyW', ArrowLeft: 'KeyA', ArrowDown: 'KeyS', ArrowRi
 const movementKeys = new Set(moveButtons.map(button => button.dataset.key));
 const joystick = { pointer: null, forward: 0, turn: 0 };
 
-let renderer, camera, controls, world, rig, physy, policy, robotAsset;
+let renderer, camera, controls, world, rig, physy, policy, robotAsset, robotModule;
 let environments, h1Body, importedAsset, importedBody, importedRig, importedMixer;
 let activeRobotId = 'h1';
 let sceneId = 'home';
 let cameraMode = 'overview';
-let showRobotLabel = true;
+let showRobotLabel = false;
 let modeId = 'rig';
 let ready = false;
 let running = true;
@@ -73,8 +71,8 @@ let previousFrame = 0;
 let reportAt = 0;
 let frames = 0;
 let policyError = '';
-let rigSpeed = Number($('speed').value);
-let policySpeed = 0.5;
+let rigSpeed = 1;
+let policySpeed = MAX_POLICY_SPEED;
 const followTarget = new THREE.Vector3();
 const project = new THREE.Vector3();
 
@@ -125,6 +123,7 @@ function setupRendering() {
     new THREE.MeshBasicMaterial({ color: 0xec9471, transparent: true, opacity: 0.72, side: THREE.DoubleSide }));
   ring.name = 'spawn-ring';
   ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
   world.add(ring);
 
   camera = new THREE.PerspectiveCamera(37, 1, 0.08, 150);
@@ -142,6 +141,7 @@ function setupRendering() {
       * Math.max(1, 1.44 / camera.aspect)));
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
+    if (environments && !ready) renderer.render(world, camera);
   };
   new ResizeObserver(resize).observe($('viewport'));
   resize();
@@ -350,6 +350,12 @@ function resetSimulation() {
   refreshTelemetry(0);
 }
 
+function showEnvironment(environment) {
+  world.add(environment.visual);
+  world.getObjectByName('ground').position.y = (environment.groundY ?? 0) - 0.036;
+  world.getObjectByName('ground-grid').position.y = (environment.groundY ?? 0) - 0.033;
+}
+
 function selectScene(value, { resetView = true } = {}) {
   if (!environments[value]) return;
   const environment = environments[value];
@@ -360,12 +366,12 @@ function selectScene(value, { resetView = true } = {}) {
   importedBody = importedRig ? physy.addCharacter(importedSpawn(environment), importedRig.capsule) : null;
   if (sceneId !== value) world.remove(environments[sceneId].visual);
   sceneId = value;
-  world.add(environment.visual);
+  showEnvironment(environment);
   if (value === 'imported') environment.visual.visible = !importedAsset || Boolean(importedRig);
-  world.getObjectByName('ground').position.y = (environment.groundY ?? 0) - 0.036;
-  world.getObjectByName('ground-grid').position.y = (environment.groundY ?? 0) - 0.033;
   const [x, y, z] = environment.spawn;
-  world.getObjectByName('spawn-ring').position.set(x, y + 0.013, z);
+  const ring = world.getObjectByName('spawn-ring');
+  ring.position.set(x, y + 0.013, z);
+  ring.visible = true;
   $('sceneTitle').textContent = environment.name;
   $('sceneDescription').textContent = descriptions[value];
   setPressed(sceneButtons, 'scene', value);
@@ -374,7 +380,7 @@ function selectScene(value, { resetView = true } = {}) {
 }
 
 async function selectMode(value) {
-  if (!ready || activeRobotId === 'imported' || value === modeId || policyLoading) return;
+  if (activeRobotId === 'imported' || value === modeId || policyLoading) return;
   policyError = '';
   if (value === 'policy') {
     policyLoading = true;
@@ -382,14 +388,14 @@ async function selectMode(value) {
     $('modeDetail').textContent = 'Loading the H1 policy and MuJoCo…';
     try {
       if (!policy) {
-        const [{ PolicySimulation }, weights] = await Promise.all([import('./policy.js'), loadWeights()]);
+        const [{ PolicySimulation }, weights] = await Promise.all([import('./policy.js'), robotModule.loadWeights()]);
         policy = await PolicySimulation.create(robotAsset, weights);
       }
       if (activeRobotId !== 'h1') return;
       policy.load(environments[sceneId]);
     } catch (error) {
       console.error(error);
-      policyError = `Policy failed to load. ${error.message}`;
+      policyError = `Policy failed to load. Using Animation. ${error.message}`;
       return;
     } finally {
       policyLoading = false;
@@ -595,7 +601,11 @@ robotLabelToggle.addEventListener('click', () => {
   showRobotLabel = !showRobotLabel;
   robotLabelToggle.setAttribute('aria-pressed', String(showRobotLabel));
 });
-for (const button of modeButtons) button.addEventListener('click', () => selectMode(button.dataset.mode));
+for (const button of modeButtons) {
+  button.addEventListener('click', () => {
+    if (ready) selectMode(button.dataset.mode);
+  });
+}
 robotSelector.addEventListener('change', () => {
   selectRobot(robotSelector.value);
   robotSelector.blur();
@@ -604,7 +614,6 @@ $('run').addEventListener('click', primaryAction);
 $('reset').addEventListener('click', resetSimulation);
 $('step').addEventListener('click', () => { if (ready && !running) { tick(); refreshTelemetry(0); } });
 $('speed').addEventListener('input', refreshSpeed);
-$('retry').addEventListener('click', () => location.reload());
 $('fullscreen').addEventListener('click', async () => {
   if (document.fullscreenElement) await document.exitFullscreen();
   else await $('viewFrame').requestFullscreen?.();
@@ -615,10 +624,9 @@ function showDialog(id) {
   clearInput();
   $(id).showModal();
 }
-$('help').addEventListener('click', () => showDialog('infoDialog'));
-$('license').addEventListener('click', () => showDialog('infoDialog'));
+$('help').addEventListener('click', clearInput);
+$('license').addEventListener('click', clearInput);
 $('openImport').addEventListener('click', () => { if (ready) showDialog('importDialog'); });
-document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
 
 function clearVisualAsset() {
   if (!importedAsset) return;
@@ -671,7 +679,7 @@ $('importAsset').addEventListener('click', async () => {
     if (file.size > 80 * 1024 * 1024) throw new Error('The import limit is 80 MB.');
     if (/\.glb$/i.test(file.name)) {
       const asset = await parseGlb(await file.arrayBuffer());
-      const humanoid = ImportedHumanoidRig.fromGLB(asset.scene);
+      const humanoid = robotModule.ImportedHumanoidRig.fromGLB(asset.scene);
       const body = humanoid ? physy.addCharacter(importedSpawn(environments[sceneId]), humanoid.capsule) : null;
       clearVisualAsset();
       importedRig = humanoid;
@@ -727,27 +735,36 @@ $('removeAsset').addEventListener('click', () => {
   $('importMessage').textContent = 'Imported assets cleared.';
 });
 
-async function start() {
+export function preparePreview() {
+  setupRendering();
+  environments = { home: buildHome() };
+  showEnvironment(environments.home);
+  setCamera('overview');
+  renderer.render(world, camera);
+}
+
+export async function start() {
   try {
-    setupRendering();
-    environments = { home: buildHome(), flat: buildFlat() };
-    [robotAsset, physy] = await Promise.all([loadRobotAsset(), PhysY.create()]);
-    rig = new H1Rig(robotAsset);
+    environments.flat = buildFlat();
+    const [robots, { PhysY }] = await Promise.all([
+      import('./robot.js?v=011feeb3070c'),
+      import('./physy.js?v=b8bebfaa6faf'),
+    ]);
+    robotModule = robots;
+    [robotAsset, physy] = await Promise.all([robots.loadRobotAsset(), PhysY.create()]);
+    rig = new robots.H1Rig(robotAsset);
     world.add(rig.space);
+    $('loadDetail').textContent = 'Loading the H1 policy and MuJoCo…';
+    await selectMode('policy');
     ready = true;
     selectScene('home');
     refreshRobot();
-    $('loading').hidden = true;
     touchEntry.disabled = false;
+    $('speed').disabled = false;
     reportAt = performance.now();
     requestAnimationFrame(frame);
   } catch (error) {
-    console.error(error);
     ready = false;
-    $('loadTitle').textContent = 'Simulation could not start';
-    $('loadDetail').textContent = error?.message || String(error);
-    $('retry').hidden = false;
+    throw error;
   }
 }
-
-start();
