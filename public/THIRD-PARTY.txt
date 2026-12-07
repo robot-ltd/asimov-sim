@@ -29,6 +29,29 @@ The policy.f32 file matches the released H1 TorchScript checkpoint's tensor
 values in Asimov Sim's weight format. tools/export_h1_policy.py reproduces it.
 License: assets/h1/LICENSE
 
+Unitree H2 and R1 visual models · BSD 3-Clause
+Source: https://huggingface.co/datasets/codepawl/open-robots-glb/tree/89daf169ecc8ccefdc22c2bb44b78a7e37ae9bc9
+Paths: objects/unitree_h2, objects/unitree_r1, thumbs and licenses
+Licenses: assets/h2/LICENSE-model, assets/r1/LICENSE-model
+
+Unitree H2 MuJoCo articulation and collision meshes · Apache-2.0
+Source: https://github.com/unitreerobotics/unitree_rl_mjlab/tree/2d393b4a0b12fa03df4abe09fe63fa45c31675b3/src/assets/robots/unitree_h2
+Asimov Sim removes the visual meshes and uses torque motors for the policy's PD targets.
+License: assets/h2/LICENSE-dynamics
+
+NVIDIA Agile WBC H2 velocity walking policy · NVIDIA Open Model License
+Source: https://huggingface.co/nvidia/agile_wbc_unitree_h2/tree/222da1dfecdb708fb77a64096451ce162feec2da
+tools/export_h2_policy.py copies the released actor tensors and initial observation history
+to Asimov Sim's formats and matches the joint names to its MuJoCo model.
+License and notice: assets/h2/LICENSE-policy, assets/h2/NOTICE
+
+SpacemiT Unitree R1 MuJoCo articulation · Apache-2.0
+Source: https://github.com/spacemit-robotics/humanoid_unitree_r1/tree/4c03fd3f8588699ca065aa0ae9f640667b190ec4
+Asimov Sim uses the published robot dynamics with the visual geoms removed.
+License and notice: assets/r1/LICENSE-dynamics, assets/r1/NOTICE-dynamics
+The optional R1 walking checkpoint is loaded from the deployment or selected for the browser session. It comes from SpacemiT's model archive.
+Source: https://archive.spacemit.com/spacemit-ai/model_zoo/rl/humanoid_unitree_r1/motion/policy.onnx
+
 Space Grotesk and IBM Plex Mono · SIL Open Font License 1.1
 Sources: https://github.com/google/fonts/tree/main/ofl/spacegrotesk
          https://github.com/google/fonts/tree/main/ofl/ibmplexmono

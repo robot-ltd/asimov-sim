@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#181916">
-  <meta name="description" content="An open-source robotics simulator in your browser. Walk a Unitree H1 through a furnished home or run its pretrained locomotion policy.">
+  <meta name="description" content="An open-source robotics simulator in your browser. Drive the Unitree H1, H2 and R1 in a furnished home or on a flat test floor.">
   <title>Asimov Sim — Robotics Simulator</title>
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/mark.svg?v=b808d4b5a6ca" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="site.webmanifest">
   <meta name="apple-mobile-web-app-title" content="Asimov Sim">
-  <link rel="stylesheet" href="styles.css?v=0f0bc2e7a60b">
+  <link rel="stylesheet" href="styles.css?v=3ae9987849c5">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 </head>
 <body class="sim-standby">
@@ -130,6 +130,7 @@
             <h2>Unitree H1</h2>
             <p>Humanoid · 10 leg joints</p>
           </div>
+          <button class="button robot-menu-trigger" id="chooseRobot" type="button" data-start-gated aria-haspopup="dialog" aria-controls="robotDialog">Robots</button>
         </div>
         <section class="controller-controls">
           <h3>LOCOMOTION MODE</h3>
@@ -194,6 +195,21 @@
     <p>Import a self-contained GLB for visuals and embedded clips, or an Asimov scene JSON for box collision geometry. Isaac Sim USD stages require offline conversion. Isaac Lab policies require a matching robot, observation layout and action adapter.</p>
     <p><a href="LICENSE.txt">Project license</a> · <a href="THIRD-PARTY.txt">Third-party licenses and sources</a></p>
   </dialog>
+  <dialog id="robotDialog" aria-labelledby="robotDialogTitle">
+    <div class="dialog-heading"><h2 id="robotDialogTitle">Choose a robot</h2><button class="icon-button close" type="button" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="robot-options" role="group" aria-label="Robots">
+      <button type="button" class="robot-option" data-robot="h1" aria-pressed="true"><img src="assets/h1/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree H1</strong><span>Animation · RL policy</span></button>
+      <button type="button" class="robot-option" data-robot="h2" aria-pressed="false"><img src="assets/h2/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree H2</strong><span>Animation · RL policy</span></button>
+      <button type="button" class="robot-option" data-robot="r1" aria-pressed="false"><img src="assets/r1/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree R1</strong><span id="r1ModeHint">Animation · RL policy</span></button>
+      <button type="button" class="robot-option imported-option" data-robot="imported" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-robot"/></svg><strong id="importedRobotName">Imported humanoid</strong><span>Animation</span></button>
+    </div>
+    <div class="policy-file" id="r1PolicyActions" hidden>
+      <a href="https://archive.spacemit.com/spacemit-ai/model_zoo/rl/humanoid_unitree_r1/motion/policy.onnx" target="_blank" rel="noopener">Download R1 checkpoint</a>
+      <button class="button" type="button" id="openR1Policy">Load R1 checkpoint</button>
+      <input type="file" id="r1PolicyFile" accept=".onnx" hidden>
+    </div>
+    <p id="robotMessage" role="status"></p>
+  </dialog>
   <dialog id="importDialog">
     <div class="dialog-heading"><h2>Import asset</h2><button class="icon-button close" type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
     <p>Compatible humanoid GLBs are selected for walking and jumping. Other GLBs add visuals and play their first embedded clip. Scene JSON replaces the environment and defines box colliders.</p>
@@ -242,7 +258,7 @@
       startButton.click();
     });
 
-    const preview = import('./js/main.js?v=8c829faf9b16').then(simulator => {
+    const preview = import('./js/main.js?v=9906c56b3fe9').then(simulator => {
       simulator.preparePreview();
       loading.classList.add('has-preview');
       return { simulator };

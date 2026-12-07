@@ -6,6 +6,7 @@ const JUMP_CYCLE = 0.71;
 const HIP_HEIGHT = 1.018;
 const TURN_CYCLE_ANGLE = 0.9;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
+const AXIS_Y = new THREE.Vector3(0, 1, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
 const REST = [0, 0, -0.10, 0.18, -0.08, 0, 0, -0.10, 0.18, -0.08];
 const shell = new THREE.MeshStandardMaterial({ color: 0x444a4e, roughness: 0.42, metalness: 0.43 });
@@ -256,19 +257,23 @@ export class ImportedHumanoidRig {
     const bounds = new THREE.Box3().setFromObject(model);
     const height = bounds.max.y - bounds.min.y;
     if (!Number.isFinite(height) || height <= 0) return null;
-    return new ImportedHumanoidRig(scene, model, legs, joints.size, bounds.min.y, height);
+    return new ImportedHumanoidRig(scene, model, legs, joints, bounds.min.y, height);
   }
 
-  constructor(scene, model, legs, jointCount, baseY, height) {
+  constructor(scene, model, legs, joints, baseY, height) {
     const { title } = model.userData.open_robots;
     this.name = typeof title === 'string' && title.trim() ? title.trim().slice(0, 64) : 'Imported humanoid';
-    this.jointCount = jointCount;
+    this.joints = joints;
+    this.jointCount = joints.size;
     this.legs = legs;
     this.baseY = baseY;
-    this.pelvisY = model.getWorldPosition(new THREE.Vector3()).y;
+    this.policyOrigin = model.getWorldPosition(new THREE.Vector3());
+    this.pelvisY = this.policyOrigin.y;
     // The Open Robots GLBs preserve URDF's local +X heading under a Y-up root.
     const forward = new THREE.Vector3(1, 0, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion()));
     this.headingOffset = Math.atan2(forward.z, forward.x);
+    this.policyHeading = new THREE.Quaternion().setFromAxisAngle(AXIS_Y, this.headingOffset);
+    this.policyPosition = new THREE.Vector3();
     const radius = THREE.MathUtils.clamp(height * 0.16, 0.16, 0.4);
     this.capsule = { radius, height: Math.max(0.2, height * 0.94 - radius * 2) };
     this.space = new THREE.Group();
@@ -292,6 +297,10 @@ export class ImportedHumanoidRig {
   }
 
   animate(controller, dt) {
+    if (this.policyActive) {
+      for (const { node, rest } of this.joints.values()) node.quaternion.copy(rest);
+    }
+    this.policyActive = false;
     const [x, y, z] = controller.position;
     this.space.position.set(x, y - this.baseY, z);
     this.space.rotation.y = controller.yaw + this.headingOffset;
@@ -321,7 +330,17 @@ export class ImportedHumanoidRig {
     });
   }
 
+  applyPolicy(qpos, joints) {
+    this.policyActive = true;
+    this.policyPosition.set(qpos[0], qpos[2], -qpos[1]);
+    this.space.quaternion.set(qpos[4], qpos[6], -qpos[5], qpos[3]).multiply(this.policyHeading);
+    this.space.position.copy(this.policyOrigin).applyQuaternion(this.space.quaternion)
+      .multiplyScalar(-1).add(this.policyPosition);
+    joints.forEach((name, index) => this.pose(this.joints.get(name), qpos[7 + index]));
+  }
+
   get position() {
+    if (this.policyActive) return this.policyPosition.toArray();
     const { x, y, z } = this.space.position;
     return [x, y + this.pelvisY, z];
   }

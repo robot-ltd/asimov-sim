@@ -2,3 +2,4 @@
 _notes/
 __pycache__/
 *.pyc
+/public/assets/r1/policy.onnx

@@ -11,6 +11,15 @@ const KP = [150, 150, 150, 200, 40, 150, 150, 150, 200, 40];
 const KD = [2, 2, 2, 4, 2, 2, 2, 2, 4, 2];
 const TENSORS = [GATES * OBSERVATIONS, GATES * STATE, GATES, GATES, 32 * STATE, 32, ACTIONS * 32, ACTIONS];
 const sigmoid = value => 1 / (1 + Math.exp(-value));
+let mujoco;
+
+export function getMujoco() {
+  mujoco ??= loadMujoco().catch(error => {
+    mujoco = undefined;
+    throw error;
+  });
+  return mujoco;
+}
 
 function dot(weights, offset, vector) {
   let sum = 0;
@@ -73,7 +82,7 @@ export class H1Actor {
 
 export class PolicySimulation {
   static async create(asset, weights) {
-    const mj = await loadMujoco();
+    const mj = await getMujoco();
     const vfs = new mj.MjVFS();
     for (const [filename, buffer] of asset.meshes) vfs.addBuffer(filename, new Uint8Array(buffer));
     return new PolicySimulation(mj, vfs, asset.xml, new H1Actor(weights));
@@ -97,9 +106,9 @@ export class PolicySimulation {
       const xml = this.robotXML.replace('<worldbody>', `<option timestep="${DT}"/><worldbody>
         <geom name="floor" type="plane" pos="0 0 ${environment.groundY ?? 0}" size="0 0 0.05"/>${colliders}`);
       const model = this.mj.MjModel.from_xml_string(xml, this.vfs);
-      if (model.nq !== 7 + ACTIONS || model.nv !== 6 + ACTIONS || model.nu !== ACTIONS) {
+      if (!this.matchesModel(model)) {
         model.delete();
-        throw new Error('The H1 physics model and policy dimensions do not match.');
+        throw new Error('The robot’s physics model and policy dimensions do not match.');
       }
       compiled = { model, data: new this.mj.MjData(model) };
       this.models.set(environment, compiled);
@@ -107,6 +116,10 @@ export class PolicySimulation {
     this.model = compiled.model;
     this.data = compiled.data;
     this.reset(environment.spawn);
+  }
+
+  matchesModel(model) {
+    return model.nq === 7 + ACTIONS && model.nv === 6 + ACTIONS && model.nu === ACTIONS;
   }
 
   reset([x, y, z]) {
