@@ -152,6 +152,28 @@ function activeRig() {
   return activeRobotId === 'imported' ? importedRig : rig;
 }
 
+async function loadLibraryRig(id) {
+  const cached = libraryRigs.get(id);
+  if (cached) return cached;
+
+  let nextRig;
+  if (id === 'h1') {
+    robotAsset = await robotModule.loadRobotAsset();
+    nextRig = new robotModule.H1Rig(robotAsset);
+  } else {
+    const response = await fetch(`assets/${id}/model.glb`);
+    if (!response.ok) throw new Error(`Could not load ${libraryNames[id]} (${response.status}).`);
+    const asset = await parseGlb(await response.arrayBuffer());
+    nextRig = robotModule.ImportedHumanoidRig.fromGLB(asset.scene);
+    if (!nextRig) throw new Error('The model is missing its joint definitions.');
+    nextRig.space.traverse(node => {
+      if (node.isMesh) node.castShadow = node.receiveShadow = true;
+    });
+  }
+  libraryRigs.set(id, nextRig);
+  return nextRig;
+}
+
 function importedSpawn({ spawn: [x, y, z] }) {
   return [x, y, z - 1.25];
 }
@@ -654,18 +676,7 @@ for (const button of robotOptions) {
     robotLoading = true;
     $('robotMessage').textContent = `Loading ${libraryNames[id]}…`;
     try {
-      let nextRig = libraryRigs.get(id);
-      if (!nextRig) {
-        const response = await fetch(`assets/${id}/model.glb`);
-        if (!response.ok) throw new Error(`Could not load ${libraryNames[id]} (${response.status}).`);
-        const asset = await parseGlb(await response.arrayBuffer());
-        nextRig = robotModule.ImportedHumanoidRig.fromGLB(asset.scene);
-        if (!nextRig) throw new Error('The model is missing its joint definitions.');
-        nextRig.space.traverse(node => {
-          if (node.isMesh) node.castShadow = node.receiveShadow = true;
-        });
-        libraryRigs.set(id, nextRig);
-      }
+      const nextRig = await loadLibraryRig(id);
       if (!robotDialog.open) return;
       const { spawn } = environments[sceneId];
       const nextBody = physy.addCharacter(spawn, nextRig.capsule);
@@ -832,19 +843,20 @@ export function preparePreview() {
   renderer.render(world, camera);
 }
 
-export async function start() {
+export async function start(id = 'h1') {
+  if (!Object.hasOwn(libraryNames, id)) throw new Error('Choose a robot from the library.');
   try {
     environments.flat = buildFlat();
+    $('loadDetail').textContent = `Loading ${libraryNames[id]} and local physics…`;
     const [robots, { PhysY }] = await Promise.all([
       import('./robot.js?v=d13dc8948a7c'),
       import('./physy.js?v=b8bebfaa6faf'),
     ]);
     robotModule = robots;
-    [robotAsset, physy] = await Promise.all([robots.loadRobotAsset(), PhysY.create()]);
-    rig = new robots.H1Rig(robotAsset);
-    libraryRigs.set('h1', rig);
+    [rig, physy] = await Promise.all([loadLibraryRig(id), PhysY.create()]);
+    activeRobotId = libraryRobotId = id;
     world.add(rig.space);
-    $('loadDetail').textContent = 'Loading the H1 policy and MuJoCo…';
+    $('loadDetail').textContent = `Loading the ${libraryNames[id]} policy and MuJoCo…`;
     await selectMode('policy');
     ready = true;
     selectScene('home');

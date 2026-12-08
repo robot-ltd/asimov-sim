@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="site.webmanifest">
   <meta name="apple-mobile-web-app-title" content="Asimov Sim">
-  <link rel="stylesheet" href="styles.css?v=3ae9987849c5">
+  <link rel="stylesheet" href="styles.css?v=c315c4f019d6">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 </head>
 <body class="sim-standby">
@@ -74,11 +74,20 @@
         <div class="viewport" id="viewport">
           <div id="view" aria-label="Interactive 3D view" tabindex="-1"></div>
           <div class="loading" id="loading">
-            <img src="assets/mark.svg?v=b808d4b5a6ca" alt="" width="42" height="42">
-            <button class="button start-button" id="startSim" type="button">Start Asimov Sim</button>
+            <div class="startup-panel glass" id="startupPanel">
+              <fieldset class="startup-robots">
+                <legend><img src="assets/mark.svg?v=b808d4b5a6ca" alt="" width="24" height="24"> Choose a robot</legend>
+                <div class="startup-robot-options">
+                  <label class="startup-robot"><input type="radio" name="startupRobot" value="h1" checked><span class="startup-robot-card"><img src="assets/h1/thumbnail.webp" alt="" width="144" height="144">Unitree H1</span></label>
+                  <label class="startup-robot"><input type="radio" name="startupRobot" value="h2"><span class="startup-robot-card"><img src="assets/h2/thumbnail.webp" alt="" width="144" height="144">Unitree H2</span></label>
+                  <label class="startup-robot"><input type="radio" name="startupRobot" value="r1"><span class="startup-robot-card"><img src="assets/r1/thumbnail.webp" alt="" width="144" height="144">Unitree R1</span></label>
+                </div>
+              </fieldset>
+              <button class="button start-button" id="startSim" type="button">Start Asimov Sim</button>
+            </div>
             <div class="load-status" id="loadStatus" role="status" tabindex="-1" hidden>
               <strong id="loadTitle">Starting Asimov Sim</strong>
-              <span id="loadDetail">Loading local physics and the H1 rig…</span>
+              <span id="loadDetail">Loading the robot and local physics…</span>
             </div>
             <button class="button" id="retry" type="button" hidden>Reload simulator</button>
           </div>
@@ -128,7 +137,7 @@
           <div class="robot-icon"><svg><use href="#i-robot"/></svg></div>
           <div class="robot-identity">
             <h2>Unitree H1</h2>
-            <p>Humanoid · 10 leg joints</p>
+            <p>Humanoid</p>
           </div>
           <button class="button robot-menu-trigger" id="chooseRobot" type="button" data-start-gated aria-haspopup="dialog" aria-controls="robotDialog">Robots</button>
         </div>
@@ -138,7 +147,7 @@
             <button type="button" data-mode="rig" aria-pressed="false"><svg><use href="#i-walk"/></svg> Animation</button>
             <button type="button" data-mode="policy" aria-pressed="true"><svg><use href="#i-policy"/></svg> RL policy</button>
           </div>
-          <p class="mode-detail" id="modeDetail" aria-live="polite">Unitree’s pretrained walking policy. Jump unavailable.</p>
+          <p class="mode-detail" id="modeDetail" aria-live="polite">Pretrained walking policy. Jump unavailable.</p>
           <div class="section-rule"></div>
           <div class="controls-heading"><h3>MOVEMENT</h3><span>Hold to move</span></div>
           <div class="movement" data-start-gated>
@@ -221,6 +230,8 @@
 
   <script type="module">
     const startButton = document.getElementById('startSim');
+    const startupPanel = document.getElementById('startupPanel');
+    const robotTitle = document.querySelector('.robot-card h2');
     const loading = document.getElementById('loading');
     const loadStatus = document.getElementById('loadStatus');
     const retry = document.getElementById('retry');
@@ -236,9 +247,12 @@
       close.addEventListener('click', () => close.closest('dialog').close());
     }
     retry.addEventListener('click', () => location.reload());
+    startupPanel.addEventListener('change', event => {
+      robotTitle.textContent = event.target.labels[0].textContent.trim();
+    });
 
     document.addEventListener('click', event => {
-      if (startButton.hidden || !event.target.closest('[data-start-gated]')) return;
+      if (startupPanel.hidden || !event.target.closest('[data-start-gated]')) return;
       event.preventDefault();
       event.stopPropagation();
       hintTrigger = event.target.closest('button');
@@ -258,14 +272,15 @@
       startButton.click();
     });
 
-    const preview = import('./js/main.js?v=9906c56b3fe9').then(simulator => {
+    const preview = import('./js/main.js?v=bbeff324aafb').then(simulator => {
       simulator.preparePreview();
       loading.classList.add('has-preview');
       return { simulator };
     }).catch(error => ({ error }));
 
     startButton.addEventListener('click', async () => {
-      startButton.hidden = true;
+      const robot = startupPanel.querySelector('input:checked').value;
+      startupPanel.hidden = true;
       startHint.hidden = true;
       document.body.classList.remove('sim-standby');
       loadStatus.hidden = false;
@@ -274,7 +289,7 @@
       try {
         const { simulator, error } = await preview;
         if (!simulator) throw error;
-        await simulator.start();
+        await simulator.start(robot);
         const moveFocus = document.activeElement === loadStatus;
         loading.hidden = true;
         if (moveFocus) document.getElementById('view').focus({ preventScroll: true });

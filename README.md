@@ -28,7 +28,7 @@ The existing files are the deployable build. The browser uses local vendored dep
 
 ## Choose and drive a robot
 
-- The viewport previews Residential Lab. Select **Start Asimov Sim** to load the H1, physics engines and walking policy.
+- The viewport previews Residential Lab. Choose an H1, H2 or R1 thumbnail, then select **Start Asimov Sim** to load that robot and its walking policy. The H1 is selected by default.
 - Open **Robots** in the Robot controller to choose a built-in model from the thumbnail menu. Choosing a built-in robot swaps the model at the current scene’s spawn. Imported robots can stay in the scene alongside it.
 - Hold **W / S** to move forward or backward and **A / D** to turn. Arrow keys and the on-screen pad work too.
 - On a phone, tap **Touch Mode** in the viewport. Drag the left joystick up or down to walk and sideways to turn. Use **Jump** and **Switch robot** on the right, then tap **Exit Touch Mode** to return to the simulator layout.
