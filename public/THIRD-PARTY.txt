@@ -52,6 +52,17 @@ License and notice: assets/r1/LICENSE-dynamics, assets/r1/NOTICE-dynamics
 The optional R1 walking checkpoint is loaded from the deployment or selected for the browser session. It comes from SpacemiT's model archive.
 Source: https://archive.spacemit.com/spacemit-ai/model_zoo/rl/humanoid_unitree_r1/motion/policy.onnx
 
+LimX Luna visual model and thumbnail · Apache-2.0
+Source: https://huggingface.co/datasets/codepawl/open-robots-glb/tree/89daf169ecc8ccefdc22c2bb44b78a7e37ae9bc9
+Paths: objects/limx_luna, thumbs/limx_luna.webp, licenses/limx_luna.txt
+License: assets/luna/LICENSE-model
+
+LimX Luna MuJoCo dynamics · Apache-2.0
+Source: https://github.com/limxdynamics/luna-description/tree/e49a9a800409411a956cee4afbed82346061e7cf
+Path: HU_L04_description/xml/HU_L04_01.xml
+Asimov Sim uses serial ankle and waist joints, simplified link collisions and the original sole primitives.
+License and notice: assets/luna/LICENSE-dynamics, assets/luna/NOTICE
+
 Space Grotesk and IBM Plex Mono · SIL Open Font License 1.1
 Sources: https://github.com/google/fonts/tree/main/ofl/spacegrotesk
          https://github.com/google/fonts/tree/main/ofl/ibmplexmono

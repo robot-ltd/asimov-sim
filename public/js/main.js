@@ -10,6 +10,7 @@ const cameraButtons = [...document.querySelectorAll('[data-camera]')];
 const moveButtons = [...document.querySelectorAll('[data-key]')];
 const jumpButtons = moveButtons.filter(button => button.dataset.key === 'Space');
 const policyButton = modeButtons.find(button => button.dataset.mode === 'policy');
+const policyLabel = $('policyLabel');
 const touchEntry = $('enterTouch');
 const touchExit = $('exitTouch');
 const touchControls = $('touchControls');
@@ -32,7 +33,7 @@ const STEP = 0.02;
 const IDLE_INPUT = { forward: 0, turn: 0, jump: false };
 const MAX_ANIMATION_SPEED = 1.4;
 const MAX_POLICY_SPEED = 0.9;
-const libraryNames = { h1: 'Unitree H1', h2: 'Unitree H2', r1: 'Unitree R1' };
+const libraryNames = { h1: 'Unitree H1', h2: 'Unitree H2', r1: 'Unitree R1', luna: 'LimX Luna' };
 const descriptions = {
   home: 'A furnished single-storey home for testing humanoid locomotion.',
   flat: 'An unobstructed surface for checking gait and balance.',
@@ -255,15 +256,19 @@ function readInput() {
 
 function refreshMode() {
   const imported = activeRobotId === 'imported';
+  const luna = activeRobotId === 'luna';
+  policyLabel.textContent = luna ? 'Walking policy' : 'RL policy';
   setPressed(modeButtons, 'mode', modeId);
   policyButton.disabled = imported || policyLoading;
   if (imported) {
-    $('modeDetail').textContent = 'Rigged walk and jump with PhysX collisions. Choose a built-in robot to use RL policy.';
+    $('modeDetail').textContent = 'Rigged walk and jump with PhysX collisions.';
   } else if (!policyLoading) {
     const source = { h1: 'Unitree', h2: 'NVIDIA', r1: 'SpacemiT' }[libraryRobotId];
+    const policyDetail = luna ? 'Model-based walking with balance assistance. Jump unavailable.'
+      : `${source}’s pretrained walking policy. Jump unavailable.`;
     $('modeDetail').textContent = policyError || (modeId === 'rig'
       ? 'Rigged walk and jump with PhysX collisions.'
-      : `${source}’s pretrained walking policy. Jump unavailable.`);
+      : policyDetail);
   }
   $('engine').textContent = modeId === 'rig' ? 'PhysY / PhysX' : 'MuJoCo WASM';
   for (const button of jumpButtons) button.disabled = modeId === 'policy';
@@ -405,6 +410,9 @@ async function selectMode(value) {
         if (id === 'h1') {
           const [{ PolicySimulation }, weights] = await Promise.all([import('./policy.js?v=0ddb27523543'), robotModule.loadWeights()]);
           policy = await PolicySimulation.create(robotAsset, weights);
+        } else if (id === 'luna') {
+          const { LunaWalkingSimulation } = await import('./luna-policy.js?v=a31053ce2bc5');
+          policy = await LunaWalkingSimulation.create();
         } else {
           const { VelocityPolicySimulation, loadR1Checkpoint } = await import('./velocity-policy.js?v=2d9ff9a081b8');
           if (id === 'r1' && !r1Checkpoint) {
