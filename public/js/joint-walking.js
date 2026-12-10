@@ -194,41 +194,81 @@ export class MannActor {
 
 class ErgoWalking extends JointWalking {
   constructor(mj, xml, settings, weights) {
-    super(mj, xml, settings, new MannActor(weights));
+    const actor = new MannActor(weights);
+    const stand = settings.stand.map((angle, i) => (angle + actor.outputBias[36 + i]) / 2);
+    super(mj, xml, { ...settings, stand }, actor);
     this.input = new Float32Array(124);
     this.prediction = new Float32Array(91);
     this.history = Array.from({ length: 51 }, () => new Float64Array(5));
-    this.kp = settings.joints.map(name => /hip|knee/.test(name) ? 185 : name.includes('ankle') ? 110 : 53);
-    this.kd = settings.joints.map(name => /hip|knee/.test(name) ? 9 : name.includes('ankle') ? 5 : 2.8);
+    this.poseTarget = new Float64Array(stand.length);
+    this.target = Float64Array.from(stand);
+    this.previousTarget = new Float64Array(stand.length);
+    this.legs = ['l', 'r'].map(side => ({
+      hip: settings.joints.indexOf(`${side}_hip_pitch`),
+      knee: settings.joints.indexOf(`${side}_knee`),
+      ankle: settings.joints.indexOf(`${side}_ankle_pitch`),
+    }));
+    this.torsoPitch = settings.joints.indexOf('torso_pitch');
+    this.neckPitch = settings.joints.indexOf('neck_pitch');
+    this.referencePosition = new Float64Array(2);
+    this.referenceVelocity = new Float64Array(2);
+    this.referenceDelta = new Float64Array(2);
+    this.supportPoint = new Float64Array(2);
+    this.kp = settings.joints.map(name => /hip|knee/.test(name) ? 350 : name.includes('ankle') ? 210 : 100);
+    this.kd = settings.joints.map(name => /hip|knee/.test(name) ? 12.4 : name.includes('ankle') ? 6.9 : 3.9);
   }
 
   reset(spawn) {
     super.reset(spawn);
-    this.mass = this.model.body_mass.reduce((sum, mass) => sum + mass, 0);
-    this.speed = this.turn = this.yaw = this.heading = this.sample = 0;
+    const { mj, model, config } = this;
+    if (this.referenceModel !== model) {
+      this.reference?.delete();
+      this.reference = new mj.MjData(model);
+      this.referenceModel = model;
+      this.mass = model.body_mass.reduce((sum, mass) => sum + mass, 0);
+      const sizes = model.geom_size;
+      // The model has a heel and forefoot collider on each side, in left/right order.
+      this.footBoxes = config.feet.map((name, i) => {
+        const geom = mj.mj_name2id(model, mj.mjtObj.mjOBJ_GEOM.value, name);
+        return { position: 3 * geom, rotation: 9 * geom, size: sizes.slice(3 * geom, 3 * geom + 3), side: i >> 1 };
+      });
+    }
+    mj.mj_resetData(model, this.reference);
+    this.speed = this.gaitSpeed = this.turn = this.yaw = this.heading = this.sample = this.walkBlend = 0;
+    this.floor = spawn[1];
+    this.heightTarget = this.standingHeight;
+    this.target.set(config.stand);
+    this.referencePosition.set([spawn[0], -spawn[2]]);
+    this.referenceVelocity.fill(0);
+    this.referenceDelta.fill(0);
+    this.support = null;
+    this.resetPrediction();
+    this.history.forEach(row => row.set([...this.referencePosition, 0, 0, 0]));
+  }
+
+  resetPrediction() {
     this.prediction.fill(0);
     for (let i = 12; i < 24; i += 2) this.prediction[i] = 1;
     this.prediction.set(this.config.stand, 36);
-    this.history.forEach(row => row.set([spawn[0], -spawn[2], 0, 0, 0]));
   }
 
   updateTrajectory() {
-    const { input, prediction, history, yaw, speed, turn } = this;
-    const [px, py] = this.data.qpos;
+    const { input, prediction, history, yaw, gaitSpeed, turn } = this;
+    const [px, py] = this.referencePosition;
     const cosine = Math.cos(yaw);
     const sine = Math.sin(yaw);
     for (let i = 0; i < 6; i++) {
       const [x, y, angle, dx, dy] = history[(this.sample + 10 * i) % history.length];
-      // The network consumes six measured samples and six projected samples, in the pelvis heading frame.
+      // The MANN uses its own trajectory history in the pelvis heading frame.
       const column = 2 * i;
       input.set([cosine * (x - px) + sine * (y - py), -sine * (x - px) + cosine * (y - py)], column);
       input.set([Math.cos(angle - yaw), Math.sin(angle - yaw)], 24 + column);
-      input.set([cosine * dx + sine * dy, -sine * dx + cosine * dy], 48 + column);
+      input.set(i === 5 ? [0, 0] : [cosine * dx + sine * dy, -sine * dx + cosine * dy], 48 + column);
 
       const time = (i + 1) / 6;
       const angleGoal = turn * time;
-      const desired = [speed * time * Math.cos(angleGoal / 2), speed * time * Math.sin(angleGoal / 2),
-        Math.cos(angleGoal), Math.sin(angleGoal), speed * Math.cos(angleGoal), speed * Math.sin(angleGoal)];
+      const desired = [gaitSpeed * time * Math.cos(angleGoal / 2), gaitSpeed * time * Math.sin(angleGoal / 2),
+        Math.cos(angleGoal), Math.sin(angleGoal), gaitSpeed * Math.cos(angleGoal), gaitSpeed * Math.sin(angleGoal)];
       for (let group = 0; group < 3; group++) {
         const blend = time ** (group === 0 ? 1.5 : 1.3);
         for (let axis = 0; axis < 2; axis++) {
@@ -241,40 +281,117 @@ class ErgoWalking extends JointWalking {
     this.prediction.set(this.actor.evaluate(input));
   }
 
+  adjustPosture(blend) {
+    const { poseTarget, config: { stand }, prediction, torsoPitch, neckPitch } = this;
+    for (let i = 0; i < poseTarget.length; i++) {
+      poseTarget[i] = stand[i] + blend * (prediction[36 + i] - stand[i]);
+    }
+
+    // Preserve the learned timing and knee lift. Bring the swing foot forward
+    // as the knee bends, and counter-rotate the ankle to preserve the sole angle.
+    const stride = clamp(Math.abs(this.speed) / 0.30, 0, 1) * blend;
+    for (const { hip, knee, ankle } of this.legs) {
+      const flex = Math.max(0, stand[knee] - poseTarget[knee]);
+      const reach = stride * (0.08 + (this.speed > 0 ? 0.55 * flex : 0));
+      poseTarget[hip] += reach;
+      poseTarget[ankle] += reach;
+    }
+
+    // Keep the upper body over the feet while retaining the learned torso motion.
+    const walking = clamp(Math.abs(this.speed) / 0.20, 0, 1);
+    poseTarget[torsoPitch] = stand[torsoPitch] + 0.7 * (poseTarget[torsoPitch] - stand[torsoPitch] - 0.12 * walking);
+    poseTarget[neckPitch] -= 0.048 * walking;
+  }
+
+  trackSupportFoot() {
+    const { reference, model, mj, referenceDelta, referenceVelocity, referencePosition, supportPoint } = this;
+    const { qpos, geom_xpos: positions, geom_xmat: rotations } = reference;
+    qpos[3] = Math.cos(this.heading / 2);
+    qpos[6] = Math.sin(this.heading / 2);
+    mj.mj_kinematics(model, reference);
+
+    let lowest = Infinity;
+    let nextSupport;
+    for (const box of this.footBoxes) {
+      const row = box.rotation + 6;
+      const offset = box.size.map((size, axis) => -size * Math.sign(rotations[row + axis]));
+      const bottom = positions[box.position + 2] + offset.reduce((sum, value, axis) => sum + rotations[row + axis] * value, 0);
+      if (bottom < lowest) {
+        lowest = bottom;
+        nextSupport = { box, offset };
+      }
+    }
+
+    // Keep the same contact corner while its foot supports the learned pose.
+    // Moving the reference pelvis around this corner supplies both stride velocity and foot clearance.
+    const sameFoot = this.support?.box.side === nextSupport.box.side;
+    if (!sameFoot) this.support = nextSupport;
+    const { box, offset } = this.support;
+    for (let axis = 0; axis < 2; axis++) {
+      const row = box.rotation + 3 * axis;
+      const point = positions[box.position + axis] + offset.reduce((sum, value, localAxis) => sum + rotations[row + localAxis] * value, 0);
+      referenceDelta[axis] = sameFoot ? supportPoint[axis] - point : 0.7 * referenceDelta[axis];
+      referencePosition[axis] += referenceDelta[axis];
+      referenceVelocity[axis] += 0.3 * (clamp(referenceDelta[axis] / STEP, -1, 1) - referenceVelocity[axis]);
+      supportPoint[axis] = point;
+    }
+    this.heightTarget += 0.45 * (this.floor + qpos[2] - lowest - this.heightTarget);
+  }
+
   step({ forward, turn }) {
     if (this.fallen) return;
     const targetSpeed = clamp(forward, -0.40, 0.40);
     const targetTurn = clamp(turn, -0.45, 0.45);
+    // The generator shuffles at very low commands. Keep a stepping reference even when the stick asks for a slow pace.
+    const gaitSpeed = Math.abs(targetSpeed) <= 0.01 ? 0 : 0.4 * targetSpeed + (targetSpeed > 0 ? 0.24 : -0.12);
     this.speed += 0.12 * (targetSpeed - this.speed);
+    this.gaitSpeed += 0.12 * (gaitSpeed - this.gaitSpeed);
     this.turn += 0.11 * (targetTurn - this.turn);
     this.heading = wrapAngle(this.heading + STEP * this.turn);
-    const { qpos, qvel, ctrl, qfrc_applied: assist } = this.data;
-    this.history[this.sample].set([qpos[0], qpos[1], this.yaw, qvel[0], qvel[1]]);
+    const moving = Math.abs(targetSpeed) + Math.abs(targetTurn) > 0.01;
+    this.walkBlend += (moving ? 0.06 : 0.085) * (Number(moving) - this.walkBlend);
+    this.history[this.sample].set([...this.referencePosition, this.yaw, ...this.referenceVelocity]);
     this.sample = (this.sample + 1) % this.history.length;
-    if (Math.abs(targetSpeed) + Math.abs(targetTurn) > 0.01 || Math.abs(this.speed) + Math.abs(this.turn) > 0.02) {
-      this.updateTrajectory();
-    } else {
-      this.prediction.set(this.config.stand, 36);
-      this.prediction.fill(0, 62, 88);
-    }
+    if (this.walkBlend > 0.01) this.updateTrajectory();
+    else this.resetPrediction();
 
     const limits = this.model.jnt_range;
+    this.adjustPosture(Math.min(1, 1.45 * this.walkBlend));
+    this.previousTarget.set(this.target);
+    this.jointOrder.forEach((address, i) => {
+      const limit = 2 * (address + 1);
+      const angle = clamp(this.poseTarget[i], limits[limit], limits[limit + 1]);
+      this.reference.qpos[7 + address] = angle;
+      this.target[i] += 0.7 * (angle - this.target[i]);
+    });
+    this.trackSupportFoot();
+
+    const { qpos, qvel, ctrl, qfrc_applied: assist, qfrc_bias: bias } = this.data;
     for (let substep = 0; substep < 10; substep++) {
       const [w, x, y, z] = qpos.subarray(3, 7);
       const roll = Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y));
       const pitch = Math.asin(clamp(2 * (w * y - z * x), -1, 1));
       this.yaw = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
       const [vx, vy, vz, wx, wy, wz] = qvel;
+      const alpha = (substep + 1) / 10;
       this.jointOrder.forEach((address, i) => {
-        const limit = 2 * (address + 1);
-        const target = clamp(this.prediction[36 + i], limits[limit], limits[limit + 1]);
-        ctrl[this.motorOrder[i]] = this.kp[i] * (target - qpos[7 + address]) - this.kd[i] * qvel[6 + address];
+        const target = this.previousTarget[i] + alpha * (this.target[i] - this.previousTarget[i]);
+        ctrl[this.motorOrder[i]] = this.kp[i] * (target - qpos[7 + address])
+          - this.kd[i] * qvel[6 + address] + 0.7 * bias[6 + address];
       });
 
-      // Track the learned pose with a simulated torso stabilizer. Foot contacts remain dynamic.
-      assist[0] = this.mass * clamp(13 * (Math.cos(this.yaw) * this.speed - vx), -3, 3);
-      assist[1] = this.mass * clamp(13 * (Math.sin(this.yaw) * this.speed - vy), -3, 3);
-      assist[2] = this.mass * clamp(60 * (this.standingHeight - qpos[2]) - 5 * vz, -2, 5.2);
+      // Track the stance-derived reference with bounded assistance and dynamic contacts.
+      const cosine = Math.cos(this.yaw);
+      const sine = Math.sin(this.yaw);
+      const forwardSpeed = cosine * vx + sine * vy;
+      const limit = Math.abs(this.speed);
+      const excess = forwardSpeed - clamp(forwardSpeed, -limit, limit);
+      const drive = 0.7 * this.speed - 1.6 * excess;
+      const goalX = drive * cosine + 0.3 * this.referenceVelocity[0];
+      const goalY = drive * sine + 0.3 * this.referenceVelocity[1];
+      assist[0] = this.mass * clamp(14 * (goalX - vx), -2.8, 2.8);
+      assist[1] = this.mass * clamp(14 * (goalY - vy), -2.8, 2.8);
+      assist[2] = this.mass * clamp(2.5 + 75 * (this.heightTarget - qpos[2]) - 5 * vz, -2, 6.5);
       assist[3] = clamp(-1150 * roll - 66 * wx, -260, 260);
       assist[4] = clamp(-1150 * pitch - 77 * wy, -260, 260);
       assist[5] = clamp(220 * wrapAngle(this.heading - this.yaw) + 18 * (this.turn - wz), -115, 115);

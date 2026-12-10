@@ -418,7 +418,7 @@ async function selectMode(value) {
           const { LunaWalkingSimulation } = await import('./luna-policy.js?v=22bb519acd9f');
           policy = await LunaWalkingSimulation.create();
         } else if (id === 'oli' || id === 'ergocub') {
-          const { createJointWalking } = await import('./joint-walking.js?v=f4045187c278');
+          const { createJointWalking } = await import('./joint-walking.js?v=3e266a475a84');
           policy = await createJointWalking(id);
         } else {
           const { VelocityPolicySimulation, loadR1Checkpoint } = await import('./velocity-policy.js?v=ce8a4c6230bd');
