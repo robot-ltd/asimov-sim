@@ -415,7 +415,7 @@ async function selectMode(value) {
           const [{ PolicySimulation }, weights] = await Promise.all([import('./policy.js?v=c11efccc7168'), robotModule.loadWeights()]);
           policy = await PolicySimulation.create(robotAsset, weights);
         } else if (id === 'luna') {
-          const { LunaWalkingSimulation } = await import('./luna-policy.js?v=22bb519acd9f');
+          const { LunaWalkingSimulation } = await import('./luna-policy.js?v=6b234c4d5e90');
           policy = await LunaWalkingSimulation.create();
         } else if (id === 'oli' || id === 'ergocub') {
           const { createJointWalking } = await import('./joint-walking.js?v=3e266a475a84');
