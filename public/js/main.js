@@ -33,7 +33,10 @@ const STEP = 0.02;
 const IDLE_INPUT = { forward: 0, turn: 0, jump: false };
 const MAX_ANIMATION_SPEED = 1.4;
 const MAX_POLICY_SPEED = 0.9;
-const libraryNames = { h1: 'Unitree H1', h2: 'Unitree H2', r1: 'Unitree R1', luna: 'LimX Luna' };
+const libraryNames = { h1: 'Unitree H1', h2: 'Unitree H2', r1: 'Unitree R1', luna: 'LimX Luna', oli: 'LimX Oli', ergocub: 'IIT ergoCub' };
+const walkingDetails = { luna: 'Model-based walking with balance assistance.', ergocub: 'IIT’s learned gait with simulated balance assistance.' };
+const walkingLimits = { oli: { speed: 0.5, turn: 0.5 }, ergocub: { speed: 0.4, turn: 0.45 } };
+const walkingSpeeds = new Map();
 const descriptions = {
   home: 'A furnished single-storey home for testing humanoid locomotion.',
   flat: 'An unobstructed surface for checking gait and balance.',
@@ -246,7 +249,7 @@ function updateJoystick(event) {
 function readInput() {
   const active = key => Number(held.has(key) || [...pointers.values()].includes(key));
   const velocity = Number($('speed').value);
-  const turnRate = modeId === 'policy' ? 0.85 : 1.75;
+  const turnRate = modeId === 'policy' ? walkingLimits[libraryRobotId]?.turn ?? 0.85 : 1.75;
   return {
     forward: THREE.MathUtils.clamp(active('KeyW') - active('KeyS') + joystick.forward, -1, 1) * velocity,
     turn: THREE.MathUtils.clamp(active('KeyA') - active('KeyD') + joystick.turn, -1, 1) * turnRate,
@@ -256,24 +259,24 @@ function readInput() {
 
 function refreshMode() {
   const imported = activeRobotId === 'imported';
-  const luna = activeRobotId === 'luna';
-  policyLabel.textContent = luna ? 'Walking policy' : 'RL policy';
+  const walkingDetail = walkingDetails[activeRobotId];
+  policyLabel.textContent = walkingDetail ? 'Walking policy' : 'RL policy';
   setPressed(modeButtons, 'mode', modeId);
   policyButton.disabled = imported || policyLoading;
   if (imported) {
     $('modeDetail').textContent = 'Rigged walk and jump with PhysX collisions.';
   } else if (!policyLoading) {
-    const source = { h1: 'Unitree', h2: 'NVIDIA', r1: 'SpacemiT' }[libraryRobotId];
-    const policyDetail = luna ? 'Model-based walking with balance assistance. Jump unavailable.'
-      : `${source}’s pretrained walking policy. Jump unavailable.`;
+    const source = { h1: 'Unitree', h2: 'NVIDIA', r1: 'SpacemiT', oli: 'LimX Dynamics' }[libraryRobotId];
+    const policyDetail = `${walkingDetail ?? `${source}’s pretrained walking policy.`} Jump unavailable.`;
     $('modeDetail').textContent = policyError || (modeId === 'rig'
       ? 'Rigged walk and jump with PhysX collisions.'
       : policyDetail);
   }
   $('engine').textContent = modeId === 'rig' ? 'PhysY / PhysX' : 'MuJoCo WASM';
   for (const button of jumpButtons) button.disabled = modeId === 'policy';
-  $('speed').max = modeId === 'rig' ? MAX_ANIMATION_SPEED : MAX_POLICY_SPEED;
-  $('speed').value = modeId === 'rig' ? rigSpeed : policySpeed;
+  const limit = walkingLimits[libraryRobotId]?.speed;
+  $('speed').max = modeId === 'rig' ? MAX_ANIMATION_SPEED : limit ?? MAX_POLICY_SPEED;
+  $('speed').value = modeId === 'rig' ? rigSpeed : walkingSpeeds.get(libraryRobotId) ?? limit ?? policySpeed;
   refreshSpeed();
 }
 
@@ -327,6 +330,7 @@ function setTouchMode(enabled) {
 function refreshSpeed() {
   const speed = Number($('speed').value);
   if (modeId === 'rig') rigSpeed = speed;
+  else if (walkingLimits[libraryRobotId]) walkingSpeeds.set(libraryRobotId, speed);
   else policySpeed = speed;
   $('speedValue').value = `${speed.toFixed(1)} m/s`;
 }
@@ -408,13 +412,16 @@ async function selectMode(value) {
     try {
       if (!policy) {
         if (id === 'h1') {
-          const [{ PolicySimulation }, weights] = await Promise.all([import('./policy.js?v=0ddb27523543'), robotModule.loadWeights()]);
+          const [{ PolicySimulation }, weights] = await Promise.all([import('./policy.js?v=c11efccc7168'), robotModule.loadWeights()]);
           policy = await PolicySimulation.create(robotAsset, weights);
         } else if (id === 'luna') {
-          const { LunaWalkingSimulation } = await import('./luna-policy.js?v=a31053ce2bc5');
+          const { LunaWalkingSimulation } = await import('./luna-policy.js?v=22bb519acd9f');
           policy = await LunaWalkingSimulation.create();
+        } else if (id === 'oli' || id === 'ergocub') {
+          const { createJointWalking } = await import('./joint-walking.js?v=f4045187c278');
+          policy = await createJointWalking(id);
         } else {
-          const { VelocityPolicySimulation, loadR1Checkpoint } = await import('./velocity-policy.js?v=2d9ff9a081b8');
+          const { VelocityPolicySimulation, loadR1Checkpoint } = await import('./velocity-policy.js?v=ce8a4c6230bd');
           if (id === 'r1' && !r1Checkpoint) {
             try {
               r1Checkpoint = await loadR1Checkpoint();
@@ -718,7 +725,7 @@ r1PolicyFile.addEventListener('change', async () => {
   const button = $('openR1Policy');
   button.disabled = true;
   try {
-    const { readR1Checkpoint } = await import('./velocity-policy.js?v=2d9ff9a081b8');
+    const { readR1Checkpoint } = await import('./velocity-policy.js?v=ce8a4c6230bd');
     r1Checkpoint = await readR1Checkpoint(await file.arrayBuffer());
     $('r1ModeHint').textContent = 'Animation · RL policy loaded';
     $('robotMessage').textContent = 'R1 checkpoint loaded for this session.';
@@ -857,7 +864,7 @@ export async function start(id = 'h1') {
     environments.flat = buildFlat();
     $('loadDetail').textContent = `Loading ${libraryNames[id]} and local physics…`;
     const [robots, { PhysY }] = await Promise.all([
-      import('./robot.js?v=d13dc8948a7c'),
+      import('./robot.js?v=b85268c1e209'),
       import('./physy.js?v=b8bebfaa6faf'),
     ]);
     robotModule = robots;

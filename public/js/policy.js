@@ -103,7 +103,7 @@ export class PolicySimulation {
     if (!compiled) {
       const colliders = environment.boxes.map(({ center: [x, y, z], size: [w, h, d] }) =>
         `<geom type="box" pos="${x} ${-z} ${y}" size="${w / 2} ${d / 2} ${h / 2}"/>`).join('');
-      const xml = this.robotXML.replace('<worldbody>', `<option timestep="${DT}"/><worldbody>
+      const xml = this.robotXML.replace('<worldbody>', `<option timestep="${this.timestep ?? DT}"/><worldbody>
         <geom name="floor" type="plane" pos="0 0 ${environment.groundY ?? 0}" size="0 0 0.05"/>${colliders}`);
       const model = this.mj.MjModel.from_xml_string(xml, this.vfs);
       if (!this.matchesModel(model)) {

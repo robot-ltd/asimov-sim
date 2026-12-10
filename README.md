@@ -4,7 +4,7 @@
 
 **[Launch the live demo at AsimovSim.com](https://AsimovSim.com)**
 
-Asimov Sim is an open-source Robotics Simulator by ROBOT LTD that runs in a browser. Drive a Unitree H1, H2, R1 or LimX Luna through a furnished, cutaway residence or use the flat test floor to check locomotion on a clear surface.
+Asimov Sim is an open-source Robotics Simulator by ROBOT LTD that runs in a browser. Drive Unitree H1, H2, R1, LimX Luna, LimX Oli, or IIT ergoCub through a furnished, cutaway residence or use the flat test floor to check locomotion on a clear surface.
 
 ![Unitree H1 in the furnished Residential Lab with the RL policy selected and live telemetry visible](docs/media/residential-lab.webp)
 
@@ -28,7 +28,7 @@ The existing files are the deployable build. The browser uses local vendored dep
 
 ## Choose and drive a robot
 
-- The viewport previews Residential Lab. Choose a Unitree H1, H2, R1 or LimX Luna thumbnail, then select **Start Asimov Sim** to load that robot and its walking policy. The H1 is selected by default.
+- The viewport previews Residential Lab. Choose a robot thumbnail, then select **Start Asimov Sim** to load that robot and its walking policy. The H1 is selected by default.
 - Open **Robots** in the Robot controller to choose a built-in model from the thumbnail menu. Choosing a built-in robot swaps the model at the current scene’s spawn. Imported robots can stay in the scene alongside it.
 - Hold **W / S** to move forward or backward and **A / D** to turn. Arrow keys and the on-screen pad work too.
 - On a phone, tap **Touch Mode** in the viewport. Drag the left joystick up or down to walk and sideways to turn. Use **Jump** and **Switch robot** on the right, then tap **Exit Touch Mode** to return to the simulator layout.
@@ -36,6 +36,8 @@ The existing files are the deployable build. The browser uses local vendored dep
 - Import an annotated humanoid from the **Open Robots** collection, such as LimX Oli or LimX Luna, to select it for movement automatically. Press **C** to switch control between the built-in robot and the imported robot, or choose one in **Robots**. Movement, the follow camera and telemetry follow the selected robot.
 - **RL policy** uses Unitree’s H1 checkpoint, NVIDIA’s Agile WBC H2 checkpoint or SpacemiT’s R1 checkpoint. On AsimovSim.com, selecting the R1 loads its policy automatically. To enable this on a self-hosted copy, place the published `policy.onnx` at `public/assets/r1/policy.onnx`. The deployment file is ignored by Git. If the checkpoint is unavailable, the R1 starts in **Animation** and **Robots** offers a session-only file picker. Serve over HTTPS or localhost for the browser’s file integrity check. [SpacemiT R1 release](https://github.com/spacemit-robotics/humanoid_unitree_r1)
 - Luna’s **Walking policy** uses a model-based gait and simulated balance forces for walking and turning in MuJoCo. It uses a serial approximation of the ankle and waist linkages. LimX publishes Luna’s robot description and motion-tracking training code. [Luna robot description](https://github.com/limxdynamics/luna-description) · [LimX Luna training code](https://github.com/limxdynamics/luna-beyondmimic)
+- Oli’s **RL policy** uses LimX’s published 31-joint `HU_D04_01` walking checkpoint, with serial ankle and waist actuation in MuJoCo. Its command range caps forward speed at 0.5 m/s. [LimX Oli policies](https://huggingface.co/limxdynamics/oli-rl-policies)
+- ergoCub’s **Walking policy** runs IIT’s learned MANN trajectory generator with the SN003 robot model and a MuJoCo tracking controller with simulated balance assistance. Its command range caps forward speed at 0.4 m/s. [IIT walking research and weights](https://github.com/ami-iit/paper_romualdi_viceconte_2024_humanoids_dnn-mpc-walking)
 - In **RL policy**, MuJoCo steps the articulated robot at 500 Hz and JavaScript evaluates the checkpoint at 50 Hz. Use **Test floor** for clear-ground walking. Reset if the robot falls after hitting furniture or leaving the house platform. Jump is available in **Animation**.
 - Drag to orbit, scroll to zoom, or select the follow camera or floor plan view. Use **R** or the reset button to return to the scene’s spawn. Pause and step advance the simulation in 20 ms increments.
 - **Labels** are off by default. Toggle them in the viewport to show the name above the selected robot. Choose this setting before entering Touch Mode.
@@ -50,9 +52,9 @@ The existing files are the deployable build. The browser uses local vendored dep
 | --- | --- | --- |
 | Physics | PhysY wraps NVIDIA PhysX 5.12 CPU WASM in Animation. | Character and static box collision. The policy uses the model’s MuJoCo articulation. PhysX parity with Isaac Sim, GPU physics, sensors and OmniGraph are outside this release. |
 | Environments | Use the included offline converter for static OpenUSD colliders. | Converts enabled static USD collision geometry into axis-aligned boxes, including world transforms and stage units. Rotated and non-box geometry becomes a bounding box. USD joints, rigid bodies and physics materials are outside the conversion. |
-| Models | Export a self-contained glTF 2.0 binary (`.glb`) and use **Import asset**. | Imports visual geometry and materials, including Meshopt-compressed geometry. Choose the **web GLB** variant in the Open Robots viewer. Draco compression and KTX2 textures require separate decoders. All four built-in robots have configured dynamics and rigs. |
+| Models | Export a self-contained glTF 2.0 binary (`.glb`) and use **Import asset**. | Imports visual geometry and materials, including Meshopt-compressed geometry. Choose the **web GLB** variant in the Open Robots viewer. Draco compression and KTX2 textures require separate decoders. The built-in robots have configured dynamics and rigs. |
 | Animations | Import a GLB with a baked animation or an annotated Open Robots humanoid. | Visual imports play their first clip. Compatible humanoids use their annotated hip, knee and ankle joints for manual locomotion. H1 retargeting from external animations requires an adapter. |
-| Policies | H1, H2 and R1 use dedicated adapters for their published checkpoints. Luna uses a simulation walking controller. | Other Isaac Lab or ONNX policies need their own model and adapter. |
+| Policies | H1, H2, R1 and Oli use dedicated adapters for their published RL checkpoints. ergoCub uses IIT’s learned trajectory generator and Luna uses a model-based gait. | Other Isaac Lab or ONNX policies need their own model and adapter. |
 
 ### Convert a stage
 
@@ -93,6 +95,15 @@ Download `agile_velocity.onnx`, `agile_velocity.yaml` and `agile_velocity_initia
 
 ```sh
 python3 tools/export_h2_policy.py /path/to/nvidia-h2 public/assets/h2/dynamics.xml public/assets/h2
+```
+
+### Re-create the Oli and ergoCub weights
+
+Use Python with `onnx` and `numpy` and the published checkpoints linked in the notices. The exporter checks each checkpoint’s checksum before packing its weights.
+
+```sh
+python3 tools/export_oli_ergo_policies.py oli /path/to/policy.onnx public/assets/oli/policy.f32
+python3 tools/export_oli_ergo_policies.py ergocub /path/to/onnx_mann_110_20230910-130910.onnx public/assets/ergocub/policy.f32
 ```
 
 ## Licenses

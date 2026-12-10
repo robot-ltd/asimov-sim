@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#181916">
-  <meta name="description" content="An open-source robotics simulator in your browser. Drive Unitree H1, H2, R1, and LimX Luna in a furnished home or on a flat test floor.">
+  <meta name="description" content="An open-source robotics simulator in your browser. Drive Unitree H1, H2, R1, LimX Luna, LimX Oli, or IIT ergoCub in a furnished home or on a flat test floor.">
   <title>Asimov Sim — Robotics Simulator</title>
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/mark.svg?v=b808d4b5a6ca" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="site.webmanifest">
   <meta name="apple-mobile-web-app-title" content="Asimov Sim">
-  <link rel="stylesheet" href="styles.css?v=4809d6de5a6d">
+  <link rel="stylesheet" href="styles.css?v=a0aded10fc2b">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 </head>
 <body class="sim-standby">
@@ -82,6 +82,8 @@
                   <label class="startup-robot"><input type="radio" name="startupRobot" value="h2"><span class="startup-robot-card"><img src="assets/h2/thumbnail.webp" alt="" width="144" height="144">Unitree H2</span></label>
                   <label class="startup-robot"><input type="radio" name="startupRobot" value="r1"><span class="startup-robot-card"><img src="assets/r1/thumbnail.webp" alt="" width="144" height="144">Unitree R1</span></label>
                   <label class="startup-robot"><input type="radio" name="startupRobot" value="luna"><span class="startup-robot-card"><img src="assets/luna/thumbnail.webp" alt="" width="144" height="144">LimX Luna</span></label>
+                  <label class="startup-robot"><input type="radio" name="startupRobot" value="oli"><span class="startup-robot-card"><img src="assets/oli/thumbnail.webp" alt="" width="144" height="144">LimX Oli</span></label>
+                  <label class="startup-robot"><input type="radio" name="startupRobot" value="ergocub"><span class="startup-robot-card"><img src="assets/ergocub/thumbnail.webp" alt="" width="144" height="144">IIT ergoCub</span></label>
                 </div>
               </fieldset>
               <button class="button start-button" id="startSim" type="button">Start Asimov Sim</button>
@@ -212,6 +214,8 @@
       <button type="button" class="robot-option" data-robot="h2" aria-pressed="false"><img src="assets/h2/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree H2</strong><span>Animation · RL policy</span></button>
       <button type="button" class="robot-option" data-robot="r1" aria-pressed="false"><img src="assets/r1/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree R1</strong><span id="r1ModeHint">Animation · RL policy</span></button>
       <button type="button" class="robot-option" data-robot="luna" aria-pressed="false"><img src="assets/luna/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>LimX Luna</strong><span>Animation · Walking policy</span></button>
+      <button type="button" class="robot-option" data-robot="oli" aria-pressed="false"><img src="assets/oli/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>LimX Oli</strong><span>Animation · RL policy</span></button>
+      <button type="button" class="robot-option" data-robot="ergocub" aria-pressed="false"><img src="assets/ergocub/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>IIT ergoCub</strong><span>Animation · Walking policy</span></button>
       <button type="button" class="robot-option imported-option" data-robot="imported" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-robot"/></svg><strong id="importedRobotName">Imported humanoid</strong><span>Animation</span></button>
     </div>
     <div class="policy-file" id="r1PolicyActions" hidden>
@@ -251,11 +255,11 @@
     retry.addEventListener('click', () => location.reload());
     startupPanel.addEventListener('change', event => {
       robotTitle.textContent = event.target.labels[0].textContent.trim();
-      const luna = event.target.value === 'luna';
-      document.getElementById('policyLabel').textContent = luna ? 'Walking policy' : 'RL policy';
-      document.getElementById('modeDetail').textContent = luna
-        ? 'Model-based walking with balance assistance. Jump unavailable.'
-        : 'Pretrained walking policy. Jump unavailable.';
+      const robot = event.target.value;
+      const details = { luna: 'Model-based walking with balance assistance.', ergocub: 'IIT’s learned gait with simulated balance assistance.' };
+      const hasWalkingMode = Object.hasOwn(details, robot);
+      document.getElementById('policyLabel').textContent = hasWalkingMode ? 'Walking policy' : 'RL policy';
+      document.getElementById('modeDetail').textContent = `${details[robot] ?? 'Pretrained walking policy.'} Jump unavailable.`;
     });
 
     document.addEventListener('click', event => {
@@ -279,7 +283,7 @@
       startButton.click();
     });
 
-    const preview = import('./js/main.js?v=67f73a2e777c').then(simulator => {
+    const preview = import('./js/main.js?v=b81278fa6ea6').then(simulator => {
       simulator.preparePreview();
       loading.classList.add('has-preview');
       return { simulator };

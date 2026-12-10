@@ -246,13 +246,13 @@ export class ImportedHumanoidRig {
         max: Number.isFinite(joint.upper) ? joint.upper : Infinity,
       });
     });
-    const legs = ['left', 'right'].map(side => ({
-      yaw: joints.get(`${side}_hip_yaw_joint`),
-      hip: joints.get(`${side}_hip_pitch_joint`),
-      knee: joints.get(`${side}_knee_joint`),
-      ankle: joints.get(`${side}_ankle_pitch_joint`) ?? joints.get(`${side}_ankle_joint`),
-      shoulder: joints.get(`${side}_shoulder_pitch_joint`),
-    }));
+    const legs = ['left', 'right'].map(side => {
+      const joint = name => joints.get(`${side}_${name}_joint`) ?? joints.get(`${side[0]}_${name}`);
+      return {
+        yaw: joint('hip_yaw'), hip: joint('hip_pitch'), knee: joint('knee'),
+        ankle: joint('ankle_pitch') ?? joint('ankle'), shoulder: joint('shoulder_pitch'),
+      };
+    });
     if (!legs.every(({ hip, knee, ankle }) => hip && knee && ankle)) return null;
     const bounds = new THREE.Box3().setFromObject(model);
     const height = bounds.max.y - bounds.min.y;
@@ -322,11 +322,12 @@ export class ImportedHumanoidRig {
       const step = this.turnGait.foot(side);
       const turnLift = step.lift * turn;
       const turnSwing = step.yaw * turn * (side === 0 ? 0.3 : -0.3);
-      this.pose(yaw, step.yaw * turn);
-      this.pose(hip, -0.33 * swing - 0.10 * lift + turnSwing - 0.19 * turnLift - 0.39 * this.air);
-      this.pose(knee, 0.48 * lift + 0.38 * turnLift + 0.78 * this.air);
-      this.pose(ankle, 0.17 * swing - 0.23 * lift - turnSwing - 0.19 * turnLift - 0.30 * this.air);
-      this.pose(shoulder, 0.21 * swing - 0.37 * this.air);
+      this.pose(yaw, step.yaw * turn * (yaw?.axis.z < 0 ? -1 : 1));
+      const pitch = (joint, angle) => this.pose(joint, joint?.axis.y < 0 ? -angle : angle);
+      pitch(hip, -0.33 * swing - 0.10 * lift + turnSwing - 0.19 * turnLift - 0.39 * this.air);
+      pitch(knee, 0.48 * lift + 0.38 * turnLift + 0.78 * this.air);
+      pitch(ankle, 0.17 * swing - 0.23 * lift - turnSwing - 0.19 * turnLift - 0.30 * this.air);
+      pitch(shoulder, 0.21 * swing - 0.37 * this.air);
     });
   }
 

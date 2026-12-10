@@ -63,6 +63,26 @@ Path: HU_L04_description/xml/HU_L04_01.xml
 Asimov Sim uses serial ankle and waist joints, simplified link collisions and the original sole primitives.
 License and notice: assets/luna/LICENSE-dynamics, assets/luna/NOTICE
 
+LimX Oli and IIT ergoCub visual models and thumbnails · Apache-2.0 and BSD 3-Clause
+Source: https://huggingface.co/datasets/codepawl/open-robots-glb/tree/89daf169ecc8ccefdc22c2bb44b78a7e37ae9bc9
+Paths: objects/limx_oli, objects/ergocub_sn003, thumbs and licenses
+Licenses: assets/oli/LICENSE-model, assets/ergocub/LICENSE-model
+
+LimX Oli MuJoCo dynamics and walking weights · Apache-2.0
+Dynamics: https://github.com/limxdynamics/humanoid-description/tree/cfbacf6a8bf0e52f7fac98dcd34eedac0b9e9d30/HU_D04_description
+Weights and controller settings: https://huggingface.co/limxdynamics/oli-rl-policies/tree/f6aafd81842a538fc4582af9f3b22c4f3ca3f8f1
+Asimov Sim uses serial ankle and waist joints and retains the source model’s collision shapes.
+Licenses: assets/oli/LICENSE-dynamics, assets/oli/LICENSE-policy
+
+IIT ergoCub SN003 URDF and MANN walking weights · BSD 3-Clause
+Dynamics: https://github.com/icub-tech-iit/ergocub-software/tree/6c255e258cd184e91765b607222b6b6877bf7459/urdf/ergoCub/robots/ergoCubSN003
+Weights and joint order: https://github.com/ami-iit/paper_romualdi_viceconte_2024_humanoids_dnn-mpc-walking/tree/50d82690619fc7a5cf91b1d5dbba3a7e73d1dbd2
+Asimov Sim converts the URDF to MuJoCo, preserves the foot boxes, and uses primitive body colliders.
+The browser uses the released trajectory network with a simulated balance controller.
+Licenses: assets/ergocub/LICENSE-model, assets/ergocub/LICENSE-policy
+
+The Oli and ergoCub policy.f32 files are produced by tools/export_oli_ergo_policies.py.
+
 Space Grotesk and IBM Plex Mono · SIL Open Font License 1.1
 Sources: https://github.com/google/fonts/tree/main/ofl/spacegrotesk
          https://github.com/google/fonts/tree/main/ofl/ibmplexmono

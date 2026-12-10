@@ -1,4 +1,4 @@
-import { getMujoco, PolicySimulation } from './policy.js?v=0ddb27523543';
+import { getMujoco, PolicySimulation } from './policy.js?v=c11efccc7168';
 
 const R1_CHECKPOINT = 'b0ce756d84957ea9fb4252fead1594445e0b6c9f7b3369db055efe2ddf2fb424';
 const H2_LAYERS = [255, 256, 256, 128, 14];
@@ -35,7 +35,7 @@ class DenseActor {
   }
 }
 
-function readH2Actor(buffer) {
+export function readDenseActor(buffer, sizes) {
   const values = new Float32Array(buffer);
   let offset = 0;
   const take = size => {
@@ -44,9 +44,9 @@ function readH2Actor(buffer) {
     offset = end;
     return valuesForLayer;
   };
-  const tensors = H2_LAYERS.slice(1).flatMap((size, i) => [take(size * H2_LAYERS[i]), take(size)]);
-  if (offset !== values.length) throw new Error('Invalid H2 policy weights.');
-  return new DenseActor(H2_LAYERS, tensors);
+  const tensors = sizes.slice(1).flatMap((size, i) => [take(size * sizes[i]), take(size)]);
+  if (offset !== values.length) throw new Error('Invalid dense policy weights.');
+  return new DenseActor(sizes, tensors);
 }
 
 // The R1 package uses plain ONNX tensor initializers. Read them from the exact
@@ -112,7 +112,7 @@ export class VelocityPolicySimulation extends PolicySimulation {
     const isH2 = id === 'h2';
     const meshes = [...new DOMParser().parseFromString(xml, 'application/xml').querySelectorAll('asset mesh')];
     const [actor, buffers] = await Promise.all([
-      isH2 ? fetchAsset(id, 'policy.f32', 'arrayBuffer').then(readH2Actor) : new DenseActor(R1_LAYERS, r1Checkpoint.weights),
+      isH2 ? fetchAsset(id, 'policy.f32', 'arrayBuffer').then(buffer => readDenseActor(buffer, H2_LAYERS)) : new DenseActor(R1_LAYERS, r1Checkpoint.weights),
       Promise.all(meshes.map(async mesh => {
         const name = mesh.getAttribute('file');
         return [name, new Uint8Array(await fetchAsset(id, `meshes/${name}`, 'arrayBuffer'))];
