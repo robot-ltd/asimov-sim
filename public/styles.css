@@ -17,6 +17,8 @@ svg{width:19px;height:19px;vertical-align:middle;fill:none;stroke:currentColor;s
 .version,.local{font: .76rem var(--mono);color:var(--muted)}
 .version{border-left:1px solid #48483d;padding-left:13px;margin-left:2px}
 .top-actions{gap:20px}
+.nav-link{display:inline-flex;align-items:center;min-height:36px;padding:0 8px;border-radius:6px;color:var(--ink);font-size:.85rem;text-decoration:none}
+.nav-link:hover,.nav-link[aria-current]{color:var(--accent);background:#33342d}
 .github-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;border:1px solid var(--border);border-radius:6px;padding:0 9px;color:var(--ink);font-size:.85rem;text-decoration:none}
 .github-link:hover{background:#33342d;border-color:#45463c}
 .github-link img{display:block;filter:invert(1)}
@@ -253,7 +255,7 @@ dialog p,.file-label{margin:10px 0;color:var(--muted);display:block}
 }
 @media(max-width:510px){
   .topbar{height:60px}.top-actions{gap:8px}.local,.version{display:none}
-  .brand-wordmark{width:min(60vw,230px)}
+  .brand-wordmark{width:min(44vw,230px)}
   .github-link span{display:none}
   .workspace{padding-top:21px}.workspace-heading{position:relative;display:block}
   .overline{max-width:calc(100% - 100px);min-height:32px}

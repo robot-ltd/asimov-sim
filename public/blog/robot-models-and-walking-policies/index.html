@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181916">
+  <meta name="description" content="Specifications and walking controllers for the six Asimov Sim humanoids, plus GLB import requirements and the files needed to integrate a custom policy.">
+  <title>Six humanoid robots and how they walk · Asimov Sim</title>
+  <link rel="canonical" href="https://asimovsim.com/blog/robot-models-and-walking-policies/">
+  <link rel="icon" href="../../assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../../assets/mark.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="../../styles.css?v=2a9d9ccdcb77">
+  <link rel="stylesheet" href="../blog.css?v=149e787f13e3">
+</head>
+<body class="blog-page">
+  <header class="topbar">
+    <a class="brand" href="../../"><img class="brand-wordmark" src="../../assets/asimov-sim-wordmark.svg" alt="Asimov Sim home" width="260" height="19"></a>
+    <nav class="top-actions" aria-label="Main">
+      <a class="nav-link" href="../../">Simulator</a>
+      <a class="nav-link" href="../" aria-current="location">Blog</a>
+      <a class="github-link" href="https://github.com/robot-ltd/asimov-sim" aria-label="Asimov Sim on GitHub">
+        <img src="../../assets/github-mark.svg" width="16" height="16" alt=""><span>GitHub</span>
+      </a>
+    </nav>
+  </header>
+
+  <main class="blog-shell">
+    <article class="blog-article">
+      <header class="article-intro">
+        <a class="back-link" href="../"><span aria-hidden="true">←</span> All posts</a>
+        <time datetime="2026-12-11">11 December 2026</time>
+        <h1>Six humanoid robots and how they walk</h1>
+        <p class="blog-deck">A guide to Asimov Sim’s six built-in robots, the controllers behind their steps, and the files you’ll need to bring your own humanoid into the browser.</p>
+      </header>
+
+      <div class="article-layout">
+        <nav class="article-toc" aria-label="In this post">
+          <h2>In this post</h2>
+          <a href="#the-robots">The six robots</a>
+          <a href="#locomotion-modes">Locomotion modes</a>
+          <a href="#import-your-robot">Import your own robot</a>
+          <a href="#custom-walking-policy">Integrate a walking policy</a>
+        </nav>
+        <div class="article-content">
+          <section id="the-robots">
+            <h2>The six robots</h2>
+            <p>Choose a robot from the startup picker or the <strong>Robots</strong> menu. The heights and weights below describe the published hardware. The simulated joint counts describe the MuJoCo articulation used for walking.</p>
+
+            <div class="robot-specs">
+              <section class="robot-spec" aria-labelledby="unitree-h1">
+                <div class="robot-spec-heading">
+                  <img src="../../assets/h1/thumbnail.webp" width="144" height="144" alt="">
+                  <div><h3 id="unitree-h1">Unitree H1</h3><p>RL policy</p></div>
+                </div>
+                <dl>
+                  <div><dt>Height</dt><dd>1.80 m</dd></div>
+                  <div><dt>Weight</dt><dd>≈47 kg</dd></div>
+                  <div><dt>Sim joints</dt><dd>10</dd></div>
+                </dl>
+                <p>Unitree’s pretrained H1 controller from <code>unitree_rl_gym</code> is a recurrent LSTM. It uses 41 inputs to control five joints per leg at 50 Hz. The original <code>motion.pt</code> is packed as <code>policy.f32</code> for the browser.</p>
+                <p class="spec-sources"><a href="https://www.unitree.com/h1/">H1 specs</a><a href="https://github.com/unitreerobotics/unitree_rl_gym/tree/276801e46c5d433564f24658bac64f254b7d2d4b">Unitree’s checkpoint</a></p>
+              </section>
+
+              <section class="robot-spec" aria-labelledby="unitree-h2">
+                <div class="robot-spec-heading">
+                  <img src="../../assets/h2/thumbnail.webp" width="144" height="144" alt="">
+                  <div><h3 id="unitree-h2">Unitree H2</h3><p>RL policy</p></div>
+                </div>
+                <dl>
+                  <div><dt>Height</dt><dd>1.82 m</dd></div>
+                  <div><dt>Weight</dt><dd>≈70 kg</dd></div>
+                  <div><dt>Sim joints</dt><dd>29</dd></div>
+                </dl>
+                <p>NVIDIA’s Agile WBC velocity policy for the H2 Plus uses a 255-value input with history. It controls 14 joints in the legs and waist at 50 Hz. The browser loads packed weights and the initial history from the release.</p>
+                <p class="spec-sources"><a href="https://www.unitree.com/H2/">H2 specs</a><a href="https://huggingface.co/nvidia/agile_wbc_unitree_h2">NVIDIA Agile WBC</a></p>
+              </section>
+
+              <section class="robot-spec" aria-labelledby="unitree-r1">
+                <div class="robot-spec-heading">
+                  <img src="../../assets/r1/thumbnail.webp" width="144" height="144" alt="">
+                  <div><h3 id="unitree-r1">Unitree R1</h3><p>RL policy</p></div>
+                </div>
+                <dl>
+                  <div><dt>Height</dt><dd>1.23 m</dd></div>
+                  <div><dt>Weight</dt><dd>≈29 kg</dd></div>
+                  <div><dt>Sim joints</dt><dd>24</dd></div>
+                </dl>
+                <p>SpacemiT’s walking checkpoint uses 83 inputs and controls all 24 joints in its MuJoCo model at 50 Hz. The live site loads the matching <code>policy.onnx</code> automatically. On a self-hosted copy, place it at <code>public/assets/r1/policy.onnx</code> or load it for the session from <strong>Robots</strong> when the file is missing.</p>
+                <p class="spec-sources"><a href="https://shop.unitree.com/products/unitree-r1">R1 specs</a><a href="https://github.com/spacemit-robotics/humanoid_unitree_r1">SpacemiT walking release</a><a href="https://archive.spacemit.com/spacemit-ai/model_zoo/rl/humanoid_unitree_r1/motion/policy.onnx">R1 checkpoint</a></p>
+              </section>
+
+              <section class="robot-spec" aria-labelledby="limx-luna">
+                <div class="robot-spec-heading">
+                  <img src="../../assets/luna/thumbnail.webp" width="144" height="144" alt="">
+                  <div><h3 id="limx-luna">LimX Luna</h3><p>Model-based walking</p></div>
+                </div>
+                <dl>
+                  <div><dt>Height</dt><dd>1.60 m</dd></div>
+                  <div><dt>Weight</dt><dd>54 kg</dd></div>
+                  <div><dt>Sim joints</dt><dd>27</dd></div>
+                </dl>
+                <p>The <code>HU_L04_01</code> model uses a gait that calculates where to place each foot and adjusts pelvis height from the supporting sole. Simulated balance forces help track the gait. The browser controller uses serial approximations of Luna’s ankle and waist linkages.</p>
+                <p class="spec-sources"><a href="https://www.limxdynamics.com/en/products/luna/faq">Luna specs</a><a href="https://github.com/limxdynamics/luna-description">LimX robot description</a></p>
+              </section>
+
+              <section class="robot-spec" aria-labelledby="limx-oli">
+                <div class="robot-spec-heading">
+                  <img src="../../assets/oli/thumbnail.webp" width="144" height="144" alt="">
+                  <div><h3 id="limx-oli">LimX Oli</h3><p>RL policy</p></div>
+                </div>
+                <dl>
+                  <div><dt>Height</dt><dd>1.65 m</dd></div>
+                  <div><dt>Weight</dt><dd>≤55 kg (EDU)</dd></div>
+                  <div><dt>Sim joints</dt><dd>31</dd></div>
+                </dl>
+                <p>LimX’s published <code>HU_D04_01</code> walking checkpoint uses five observation frames and controls all 31 body joints. It runs at 100 Hz with a 1 kHz MuJoCo motor loop. The browser uses packed <code>policy.f32</code> weights and caps forward commands at 0.5 m/s.</p>
+                <p class="spec-sources"><a href="https://www.limxdynamics.com/en/products/oli/faq">Oli specs</a><a href="https://huggingface.co/limxdynamics/oli-rl-policies">LimX walking checkpoints</a></p>
+              </section>
+
+              <section class="robot-spec" aria-labelledby="iit-ergocub">
+                <div class="robot-spec-heading">
+                  <img src="../../assets/ergocub/thumbnail.webp" width="144" height="144" alt="">
+                  <div><h3 id="iit-ergocub">IIT ergoCub</h3><p>Learned gait with simulated balance</p></div>
+                </div>
+                <dl>
+                  <div><dt>Height</dt><dd>1.50 m</dd></div>
+                  <div><dt>Weight</dt><dd>55.7 kg</dd></div>
+                  <div><dt>Sim joints</dt><dd>26</dd></div>
+                </dl>
+                <p>The <code>SN003</code> model uses IIT’s motion-capture-trained MANN network to generate gait references at 50 Hz. Asimov Sim tracks those references in MuJoCo with simulated balance assistance and a 0.4 m/s forward command cap. The visual model includes additional joints, such as the fingers.</p>
+                <p class="spec-sources"><a href="https://ergocub.eu/robot">ergoCub specs</a><a href="https://github.com/ami-iit/paper_romualdi_viceconte_2024_humanoids_dnn-mpc-walking">IIT research and weights</a></p>
+              </section>
+            </div>
+          </section>
+
+          <section id="locomotion-modes">
+            <h2>Locomotion modes</h2>
+            <p><strong>RL policy</strong> selects a pretrained reinforcement-learning controller for H1, H2, R1, or Oli. <strong>Walking policy</strong> selects the model-based controller for Luna or the learned trajectory generator for ergoCub. Both modes use MuJoCo WASM for articulated contacts.</p>
+            <p><strong>Animation</strong> uses procedurally generated poses and a PhysX character collider for walking and jumping. Hold <kbd>W</kbd> or <kbd>S</kbd> to move, <kbd>A</kbd> or <kbd>D</kbd> to turn, or use the joystick in <strong>Touch Mode</strong>. Select <strong>Test Floor</strong> for a clear surface to compare steps.</p>
+          </section>
+
+          <section id="import-your-robot">
+            <h2>Import your own robot</h2>
+            <ol>
+              <li><strong>Export a self-contained glTF 2.0 binary (<code>.glb</code>).</strong> Use metres and Y up for the scene. Embed the meshes, materials, textures, and any animation clips. The browser accepts files up to 80 MiB and supports Meshopt geometry compression. Export without Draco or KTX2 compression.</li>
+              <li><strong>For interactive walking, use the Open Robots joint metadata.</strong> Mark the model root with <code>extras.open_robots.kind</code> set to <code>humanoid</code>. Use <code>extras.robot_joint</code> on the joint nodes, with <code>type</code> set to <code>revolute</code> and a nonzero local <code>axis</code>. Optional <code>lower</code> and <code>upper</code> limits are in radians. Name the required joints <code>left_hip_pitch_joint</code>, <code>left_knee_joint</code>, and <code>left_ankle_pitch_joint</code>, with corresponding <code>right_</code> names. The importer also recognises short names such as <code>l_hip_pitch</code> and <code>r_knee</code>. It accepts <code>ankle</code> in place of <code>ankle_pitch</code>. The rig uses local +X as the robot’s forward direction. <a href="https://huggingface.co/spaces/codepawl/open-robots-glb-viewer">Browse example Web GLBs</a>.</li>
+              <li><strong>Start Asimov Sim and select Import asset.</strong> A compatible humanoid is selected for walk and jump control and uses the built-in Animation gait. A separate walking clip is optional for visual imports. For a GLB without compatible joint metadata, the simulator displays the model and plays its first embedded clip if one is present.</li>
+            </ol>
+            <p class="blog-note">Imports stay in the current browser session. Scene <code>.json</code> files describe an environment’s box colliders and spawn point. Convert URDF, USD or other robot sources to GLB before using the visual importer.</p>
+          </section>
+
+          <section id="custom-walking-policy">
+            <h2>Integrate a custom walking policy</h2>
+            <p>Custom policies require an adapter in the simulator source. <strong>Import asset</strong> accepts a visual GLB or scene JSON. The checkpoint picker in <strong>Robots</strong> accepts only the exact published SpacemiT R1 file.</p>
+            <dl class="file-list">
+              <div><dt>Visual model <code>.glb</code></dt><dd>A rig with named joints that the adapter can map to the simulated articulation.</dd></div>
+              <div><dt>MuJoCo model <code>.xml</code></dt><dd>An MJCF articulation with inertias, joint axes and limits, motor definitions, foot contacts, and any referenced collision meshes.</dd></div>
+              <div><dt>Trained checkpoint</dt><dd>The weights for that robot and control task. Keep the original <code>.onnx</code> or TorchScript <code>.pt</code> if provided. The browser adapter may require its own packed <code>.f32</code> weights.</dd></div>
+              <div><dt>Controller settings and adapter</dt><dd>Match joint order and coordinate conventions, observation layout and normalisation, action scaling, rest pose, motor gains, and policy and physics update rates. Include any history, state initialisation, or reference motion the checkpoint expects. A JavaScript adapter connects these files to the simulator.</dd></div>
+            </dl>
+            <p class="spec-sources"><a href="https://github.com/robot-ltd/asimov-sim#isaac-sim-and-isaac-lab-interchange">Interchange and export instructions</a><a href="https://github.com/robot-ltd/asimov-sim/tree/main/public/js">Controller source</a></p>
+          </section>
+
+          <a class="read-link" href="../../">Open Asimov Sim <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="blog-shell blog-footer">
+    <div class="footer-brand"><img src="../../assets/as-watermark.svg" alt="" width="26" height="18"> <span>Asimov Sim by <strong>ROBOT LTD</strong></span></div>
+    <nav aria-label="Project links"><a href="../">All posts</a><a href="../../THIRD-PARTY.txt">Credits and licenses</a></nav>
+  </footer>
+</body>
+</html>
