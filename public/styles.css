@@ -98,13 +98,15 @@ h1,h2,h3,p{margin:0}
 .view-top{top:13px}
 .view-bottom{
   bottom:13px;z-index:1;display:grid;align-items:end;gap:8px;
-  grid-template: "labels touch watermark" / 1fr auto 1fr;
+  grid-template: "robot-actions touch watermark" / 1fr auto 1fr;
 }
 @container (max-width:21rem){
-  .view-bottom{grid-template: "touch touch" "labels watermark" / 1fr 1fr}
+  .view-bottom{grid-template: "touch touch" "robot-actions watermark" / 1fr 1fr}
 }
+@container (max-width:37rem){#switchRobot span{display:none}}
 .view-bottom .button{min-height:36px;gap:6px;padding:5px 9px;font-size:.78rem;background:#191b16e9;pointer-events:auto}
-.view-bottom .label-toggle{grid-area:labels;justify-self:start}
+.view-robot-actions{grid-area:robot-actions;display:flex;gap:6px;justify-self:start}
+#switchRobot{justify-content:center;min-width:36px;white-space:nowrap}
 .view-bottom .label-toggle[aria-pressed="true"]{background:#4a332b;border-color:#8b5845}
 #enterTouch{grid-area:touch;justify-self:center}
 @media(any-pointer:coarse){.view-bottom .button{min-height:44px}}
@@ -134,13 +136,19 @@ footer b{color:var(--accent);padding:0 2px}
 .robot-icon svg{width:21px;height:21px}
 .robot-identity{flex:1;min-width:0}
 .robot-menu-trigger{padding-inline:9px;min-height:38px;flex:none}
+.robot-picker-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:10px}
+#robotCount{margin:0;color:var(--ink);font-weight:600}
+#robotPickerHint{font-size:.85rem}
+#removeSelectedRobot{font-size:.8rem}
 .robot-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
-.robot-option{display:grid;grid-template-rows:auto auto 1fr;gap:5px;min-width:0;padding:8px;border:1px solid var(--border);border-radius:7px;background:#282923;text-align:left;overflow-wrap:anywhere}
-.robot-option:hover,.robot-option[aria-pressed=true]{border-color:var(--accent)}
+.robot-option{display:grid;grid-template-rows:auto auto 1fr auto;gap:5px;min-width:0;padding:8px;border:1px solid var(--border);border-radius:7px;background:#282923;text-align:left;overflow-wrap:anywhere}
+.robot-option:hover:not(:disabled),.robot-option[aria-pressed=true]{border-color:var(--accent)}
 .robot-option img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:4px;background:#20211d}
 .robot-option strong{font-size:.9rem}
 .robot-option span{font-size:.78rem;color:var(--muted)}
-.imported-option{grid-column:1/-1;grid-template:1fr/auto minmax(0,1fr) auto;align-items:center}
+.robot-option .robot-option-state{font-weight:600;color:var(--ink)}
+.robot-option[aria-pressed=true] .robot-option-state{color:var(--accent)}
+.imported-option{grid-column:1/-1;grid-template:1fr/auto minmax(0,1fr) auto auto;align-items:center}
 .policy-file{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:.85rem}
 #robotMessage:empty{display:none}
 .robot-card h2{font-size:1.08rem;line-height:1.15}
@@ -206,7 +214,7 @@ dialog p,.file-label{margin:10px 0;color:var(--muted);display:block}
 }
 .touch-mode .viewport{min-height:0;touch-action:none}
 .touch-mode .viewport-frame button{touch-action:none}
-.touch-mode .scene-bar,.touch-mode .view-readout,.touch-mode .label-toggle,
+.touch-mode .scene-bar,.touch-mode .view-readout,.touch-mode .view-robot-actions,
 .touch-mode .sim-readout,.touch-mode #step,.touch-mode #fullscreen{display:none}
 .touch-mode .view-top,.touch-mode .view-bottom{left:var(--touch-left);right:var(--touch-right)}
 .touch-mode .view-top{top:var(--touch-top)}

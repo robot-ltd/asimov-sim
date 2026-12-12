@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="site.webmanifest">
   <meta name="apple-mobile-web-app-title" content="Asimov Sim">
-  <link rel="stylesheet" href="styles.css?v=2a9d9ccdcb77">
+  <link rel="stylesheet" href="styles.css?v=ab68100460d5">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 </head>
 <body class="sim-standby">
@@ -106,7 +106,10 @@
           </div>
           <div class="robot-label" id="robotLabel" hidden><span class="dot"></span> Unitree H1</div>
           <div class="view-overlay view-bottom">
-            <button class="button label-toggle" id="toggleRobotLabel" type="button" aria-label="Robot labels" aria-controls="robotLabel" aria-pressed="false" title="Show or hide the robot label"><svg aria-hidden="true"><use href="#i-label"/></svg> Labels</button>
+            <div class="view-robot-actions">
+              <button class="button label-toggle" id="toggleRobotLabel" type="button" aria-label="Robot labels" aria-controls="robotLabel" aria-pressed="false" title="Show or hide the robot label"><svg aria-hidden="true"><use href="#i-label"/></svg> Labels</button>
+              <button class="button" id="switchRobot" type="button" aria-label="Switch robot" aria-keyshortcuts="C" title="Switch robot (C)" disabled><svg aria-hidden="true"><use href="#i-switch"/></svg><span>Switch robot</span></button>
+            </div>
             <button class="button" id="enterTouch" type="button" aria-controls="touchControls" aria-expanded="false" disabled><svg aria-hidden="true"><use href="#i-gamepad"/></svg> Touch Mode</button>
             <img class="view-watermark" src="assets/as-watermark.svg" alt="" width="48" height="32">
           </div>
@@ -209,15 +212,20 @@
     <p><a href="LICENSE.txt">Project license</a> · <a href="THIRD-PARTY.txt">Third-party licenses and sources</a></p>
   </dialog>
   <dialog id="robotDialog" aria-labelledby="robotDialogTitle">
-    <div class="dialog-heading"><h2 id="robotDialogTitle">Choose a robot</h2><button class="icon-button close" type="button" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-heading"><h2 id="robotDialogTitle">Robots</h2><button class="icon-button close" type="button" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="robot-picker-summary">
+      <p id="robotCount" role="status"></p>
+      <button class="button" id="removeSelectedRobot" type="button" disabled>Remove selected robot</button>
+    </div>
+    <p id="robotPickerHint"></p>
     <div class="robot-options" role="group" aria-label="Robots">
-      <button type="button" class="robot-option" data-robot="h1" aria-pressed="true"><img src="assets/h1/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree H1</strong><span>Animation · RL policy</span></button>
-      <button type="button" class="robot-option" data-robot="h2" aria-pressed="false"><img src="assets/h2/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree H2</strong><span>Animation · RL policy</span></button>
-      <button type="button" class="robot-option" data-robot="r1" aria-pressed="false"><img src="assets/r1/thumbnail.webp?v=582f26076074" loading="lazy" alt="" width="144" height="144"><strong>Unitree R1</strong><span id="r1ModeHint">Animation · RL policy</span></button>
-      <button type="button" class="robot-option" data-robot="luna" aria-pressed="false"><img src="assets/luna/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>LimX Luna</strong><span>Animation · Walking policy</span></button>
-      <button type="button" class="robot-option" data-robot="oli" aria-pressed="false"><img src="assets/oli/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>LimX Oli</strong><span>Animation · RL policy</span></button>
-      <button type="button" class="robot-option" data-robot="ergocub" aria-pressed="false"><img src="assets/ergocub/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>IIT ergoCub</strong><span>Animation · Walking policy</span></button>
-      <button type="button" class="robot-option imported-option" data-robot="imported" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-robot"/></svg><strong id="importedRobotName">Imported humanoid</strong><span>Animation</span></button>
+      <button type="button" class="robot-option" data-robot="h1" aria-pressed="true"><img src="assets/h1/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree H1</strong><span>Animation · RL policy</span><span class="robot-option-state"></span></button>
+      <button type="button" class="robot-option" data-robot="h2" aria-pressed="false"><img src="assets/h2/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree H2</strong><span>Animation · RL policy</span><span class="robot-option-state"></span></button>
+      <button type="button" class="robot-option" data-robot="r1" aria-pressed="false"><img src="assets/r1/thumbnail.webp?v=582f26076074" loading="lazy" alt="" width="144" height="144"><strong>Unitree R1</strong><span id="r1ModeHint">Animation · RL policy</span><span class="robot-option-state"></span></button>
+      <button type="button" class="robot-option" data-robot="luna" aria-pressed="false"><img src="assets/luna/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>LimX Luna</strong><span>Animation · Walking policy</span><span class="robot-option-state"></span></button>
+      <button type="button" class="robot-option" data-robot="oli" aria-pressed="false"><img src="assets/oli/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>LimX Oli</strong><span>Animation · RL policy</span><span class="robot-option-state"></span></button>
+      <button type="button" class="robot-option" data-robot="ergocub" aria-pressed="false"><img src="assets/ergocub/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>IIT ergoCub</strong><span>Animation · Walking policy</span><span class="robot-option-state"></span></button>
+      <button type="button" class="robot-option imported-option" data-robot="imported" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-robot"/></svg><strong id="importedRobotName">Imported humanoid</strong><span>Animation</span><span class="robot-option-state"></span></button>
     </div>
     <div class="policy-file" id="r1PolicyActions" hidden>
       <a href="https://archive.spacemit.com/spacemit-ai/model_zoo/rl/humanoid_unitree_r1/motion/policy.onnx" target="_blank" rel="noopener">Download R1 checkpoint</a>
@@ -284,7 +292,7 @@
       startButton.click();
     });
 
-    const preview = import('./js/main.js?v=acc2652e8605').then(simulator => {
+    const preview = import('./js/main.js?v=de8dc69ceca7').then(simulator => {
       simulator.preparePreview();
       loading.classList.add('has-preview');
       return { simulator };
