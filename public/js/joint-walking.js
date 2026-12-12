@@ -205,8 +205,11 @@ class ErgoWalking extends JointWalking {
     this.previousTarget = new Float64Array(stand.length);
     this.legs = ['l', 'r'].map(side => ({
       hip: settings.joints.indexOf(`${side}_hip_pitch`),
+      yaw: settings.joints.indexOf(`${side}_hip_yaw`),
+      roll: settings.joints.indexOf(`${side}_hip_roll`),
       knee: settings.joints.indexOf(`${side}_knee`),
       ankle: settings.joints.indexOf(`${side}_ankle_pitch`),
+      ankleRoll: settings.joints.indexOf(`${side}_ankle_roll`),
     }));
     this.torsoPitch = settings.joints.indexOf('torso_pitch');
     this.neckPitch = settings.joints.indexOf('neck_pitch');
@@ -235,6 +238,7 @@ class ErgoWalking extends JointWalking {
     }
     mj.mj_resetData(model, this.reference);
     this.speed = this.gaitSpeed = this.turn = this.yaw = this.heading = this.sample = this.walkBlend = 0;
+    this.turnPhase = 0;
     this.floor = spawn[1];
     this.heightTarget = this.standingHeight;
     this.target.set(config.stand);
@@ -303,6 +307,32 @@ class ErgoWalking extends JointWalking {
     poseTarget[neckPitch] -= 0.048 * walking;
   }
 
+  stepInPlace() {
+    const { poseTarget, config: { stand }, speed, turn } = this;
+    // The MANN mainly steps for forward velocity. Blend in a turning step at low linear speeds.
+    const strength = clamp(Math.abs(turn) / 0.14, 0, 1) * clamp((0.075 - Math.abs(speed)) / 0.05, 0, 1);
+    if (strength < 0.001) return;
+    const frequency = 0.78 + 0.45 * Math.abs(turn);
+    this.turnPhase = (this.turnPhase + frequency * STEP) % 1;
+    const swing = this.legs.map((_, side) => {
+      const phase = (this.turnPhase + side * 0.5) % 1;
+      const progress = Math.min(1, phase / 0.44);
+      return { phase, travel: progress ** 2 * (3 - 2 * progress), lift: Math.sin(Math.PI * progress) ** 2 };
+    });
+    const weightShift = 0.065 * (swing[0].lift - swing[1].lift);
+    this.legs.forEach(({ hip, yaw, roll, knee, ankle, ankleRoll }, side) => {
+      const { phase, travel, lift } = swing[side];
+      const mirror = side === 0 ? 1 : -1;
+      // Counter-rotate the supporting foot as the pelvis turns. Reposition it during swing.
+      const footYaw = turn / frequency * (travel - phase - 0.28);
+      const targets = [[hip, 0.34 * lift], [yaw, mirror * footYaw], [roll, mirror * weightShift],
+        [knee, -0.65 * lift], [ankle, -0.31 * lift], [ankleRoll, -mirror * weightShift]];
+      for (const [joint, offset] of targets) {
+        poseTarget[joint] += strength * (stand[joint] + offset - poseTarget[joint]);
+      }
+    });
+  }
+
   trackSupportFoot() {
     const { reference, model, mj, referenceDelta, referenceVelocity, referencePosition, supportPoint } = this;
     const { qpos, geom_xpos: positions, geom_xmat: rotations } = reference;
@@ -357,6 +387,7 @@ class ErgoWalking extends JointWalking {
 
     const limits = this.model.jnt_range;
     this.adjustPosture(Math.min(1, 1.45 * this.walkBlend));
+    this.stepInPlace();
     this.previousTarget.set(this.target);
     this.jointOrder.forEach((address, i) => {
       const limit = 2 * (address + 1);

@@ -261,8 +261,10 @@ export class ImportedHumanoidRig {
   }
 
   constructor(scene, model, legs, joints, baseY, height) {
-    const { title } = model.userData.open_robots;
+    const { id, title } = model.userData.open_robots;
     this.name = typeof title === 'string' && title.trim() ? title.trim().slice(0, 64) : 'Imported humanoid';
+    // ergoCub's near-straight rest legs need more knee bend to clear the floor during a pivot.
+    this.turnBend = id === 'ergocub_sn003' ? 0.72 : 0.38;
     this.joints = joints;
     this.jointCount = joints.size;
     this.legs = legs;
@@ -324,9 +326,10 @@ export class ImportedHumanoidRig {
       const turnSwing = step.yaw * turn * (side === 0 ? 0.3 : -0.3);
       this.pose(yaw, step.yaw * turn * (yaw?.axis.z < 0 ? -1 : 1));
       const pitch = (joint, angle) => this.pose(joint, joint?.axis.y < 0 ? -angle : angle);
-      pitch(hip, -0.33 * swing - 0.10 * lift + turnSwing - 0.19 * turnLift - 0.39 * this.air);
-      pitch(knee, 0.48 * lift + 0.38 * turnLift + 0.78 * this.air);
-      pitch(ankle, 0.17 * swing - 0.23 * lift - turnSwing - 0.19 * turnLift - 0.30 * this.air);
+      const turnBend = this.turnBend * turnLift;
+      pitch(hip, -0.33 * swing - 0.10 * lift + turnSwing - 0.5 * turnBend - 0.39 * this.air);
+      pitch(knee, 0.48 * lift + turnBend + 0.78 * this.air);
+      pitch(ankle, 0.17 * swing - 0.23 * lift - turnSwing - 0.5 * turnBend - 0.30 * this.air);
       pitch(shoulder, 0.21 * swing - 0.37 * this.air);
     });
   }

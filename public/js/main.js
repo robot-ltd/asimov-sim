@@ -448,7 +448,7 @@ async function createLibraryPolicy({ id, asset }) {
     return LunaWalkingSimulation.create();
   }
   if (id === 'oli' || id === 'ergocub') {
-    const { createJointWalking } = await import('./joint-walking.js?v=3e266a475a84');
+    const { createJointWalking } = await import('./joint-walking.js?v=e581291de8e6');
     return createJointWalking(id);
   }
   const { VelocityPolicySimulation, loadR1Checkpoint } = await import('./velocity-policy.js?v=ce8a4c6230bd');
@@ -986,7 +986,7 @@ export async function start(id = 'h1') {
     environments.flat = buildFlat();
     $('loadDetail').textContent = `Loading ${libraryNames[id]} and local physics…`;
     const [robots, { PhysY }] = await Promise.all([
-      import('./robot.js?v=b85268c1e209'),
+      import('./robot.js?v=0e3e545e1e54'),
       import('./physy.js?v=b8bebfaa6faf'),
     ]);
     robotModule = robots;
