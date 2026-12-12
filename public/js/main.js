@@ -165,7 +165,8 @@ async function loadLibraryRig(id) {
     robotAsset = await robotModule.loadRobotAsset();
     nextRig = new robotModule.H1Rig(robotAsset);
   } else {
-    const response = await fetch(`assets/${id}/model.glb`);
+    const model = id === 'r1' ? 'model.glb?v=c5426d02faba' : 'model.glb';
+    const response = await fetch(`assets/${id}/${model}`);
     if (!response.ok) throw new Error(`Could not load ${libraryNames[id]} (${response.status}).`);
     const asset = await parseGlb(await response.arrayBuffer());
     nextRig = robotModule.ImportedHumanoidRig.fromGLB(asset.scene);

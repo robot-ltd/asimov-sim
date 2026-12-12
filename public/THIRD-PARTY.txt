@@ -32,6 +32,7 @@ License: assets/h1/LICENSE
 Unitree H2 and R1 visual models · BSD 3-Clause
 Source: https://huggingface.co/datasets/codepawl/open-robots-glb/tree/89daf169ecc8ccefdc22c2bb44b78a7e37ae9bc9
 Paths: objects/unitree_h2, objects/unitree_r1, thumbs and licenses
+Asimov Sim removes the R1's visual camera enclosure mesh.
 Licenses: assets/h2/LICENSE-model, assets/r1/LICENSE-model
 
 Unitree H2 MuJoCo articulation and collision meshes · Apache-2.0

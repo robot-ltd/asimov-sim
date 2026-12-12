@@ -81,7 +81,7 @@
                 <div class="startup-robot-options">
                   <label class="startup-robot"><input type="radio" name="startupRobot" value="h1" checked><span class="startup-robot-card"><img src="assets/h1/thumbnail.webp" alt="" width="144" height="144">Unitree H1</span></label>
                   <label class="startup-robot"><input type="radio" name="startupRobot" value="h2"><span class="startup-robot-card"><img src="assets/h2/thumbnail.webp" alt="" width="144" height="144">Unitree H2</span></label>
-                  <label class="startup-robot"><input type="radio" name="startupRobot" value="r1"><span class="startup-robot-card"><img src="assets/r1/thumbnail.webp" alt="" width="144" height="144">Unitree R1</span></label>
+                  <label class="startup-robot"><input type="radio" name="startupRobot" value="r1"><span class="startup-robot-card"><img src="assets/r1/thumbnail.webp?v=582f26076074" alt="" width="144" height="144">Unitree R1</span></label>
                   <label class="startup-robot"><input type="radio" name="startupRobot" value="luna"><span class="startup-robot-card"><img src="assets/luna/thumbnail.webp" alt="" width="144" height="144">LimX Luna</span></label>
                   <label class="startup-robot"><input type="radio" name="startupRobot" value="oli"><span class="startup-robot-card"><img src="assets/oli/thumbnail.webp" alt="" width="144" height="144">LimX Oli</span></label>
                   <label class="startup-robot"><input type="radio" name="startupRobot" value="ergocub"><span class="startup-robot-card"><img src="assets/ergocub/thumbnail.webp" alt="" width="144" height="144">IIT ergoCub</span></label>
@@ -213,7 +213,7 @@
     <div class="robot-options" role="group" aria-label="Robots">
       <button type="button" class="robot-option" data-robot="h1" aria-pressed="true"><img src="assets/h1/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree H1</strong><span>Animation · RL policy</span></button>
       <button type="button" class="robot-option" data-robot="h2" aria-pressed="false"><img src="assets/h2/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree H2</strong><span>Animation · RL policy</span></button>
-      <button type="button" class="robot-option" data-robot="r1" aria-pressed="false"><img src="assets/r1/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree R1</strong><span id="r1ModeHint">Animation · RL policy</span></button>
+      <button type="button" class="robot-option" data-robot="r1" aria-pressed="false"><img src="assets/r1/thumbnail.webp?v=582f26076074" loading="lazy" alt="" width="144" height="144"><strong>Unitree R1</strong><span id="r1ModeHint">Animation · RL policy</span></button>
       <button type="button" class="robot-option" data-robot="luna" aria-pressed="false"><img src="assets/luna/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>LimX Luna</strong><span>Animation · Walking policy</span></button>
       <button type="button" class="robot-option" data-robot="oli" aria-pressed="false"><img src="assets/oli/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>LimX Oli</strong><span>Animation · RL policy</span></button>
       <button type="button" class="robot-option" data-robot="ergocub" aria-pressed="false"><img src="assets/ergocub/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>IIT ergoCub</strong><span>Animation · Walking policy</span></button>
@@ -284,7 +284,7 @@
       startButton.click();
     });
 
-    const preview = import('./js/main.js?v=0332f651afa7').then(simulator => {
+    const preview = import('./js/main.js?v=acc2652e8605').then(simulator => {
       simulator.preparePreview();
       loading.classList.add('has-preview');
       return { simulator };
