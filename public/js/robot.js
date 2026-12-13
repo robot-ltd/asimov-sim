@@ -305,7 +305,8 @@ export class ImportedHumanoidRig {
     this.policyActive = false;
     const [x, y, z] = controller.position;
     this.space.position.set(x, y - this.baseY, z);
-    this.space.rotation.y = controller.yaw + this.headingOffset;
+    // Animation owns the full root orientation, including after a tilted policy pose.
+    this.space.quaternion.setFromAxisAngle(AXIS_Y, controller.yaw + this.headingOffset);
 
     this.stride = THREE.MathUtils.damp(this.stride, Math.min(1, controller.speed / 0.7), 12, dt);
     if (controller.speed > 0.02) {

@@ -986,7 +986,7 @@ export async function start(id = 'h1') {
     environments.flat = buildFlat();
     $('loadDetail').textContent = `Loading ${libraryNames[id]} and local physics…`;
     const [robots, { PhysY }] = await Promise.all([
-      import('./robot.js?v=0e3e545e1e54'),
+      import('./robot.js?v=357c5ef03157'),
       import('./physy.js?v=b8bebfaa6faf'),
     ]);
     robotModule = robots;
