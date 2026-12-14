@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="site.webmanifest">
   <meta name="apple-mobile-web-app-title" content="Asimov Sim">
-  <link rel="stylesheet" href="styles.css?v=4d1eec4f6ada">
+  <link rel="stylesheet" href="styles.css?v=6ebf596aa086">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 </head>
 <body class="sim-standby">
@@ -88,7 +88,10 @@
                 </div>
               </fieldset>
               <p class="startup-count" id="startupCount" role="status">1 of 3 selected</p>
-              <button class="button start-button" id="startSim" type="button">Start Asimov Sim</button>
+              <div class="startup-actions">
+                <button class="button" id="openRobotProfiles" type="button" aria-haspopup="dialog" aria-controls="robotProfile">Robot profiles</button>
+                <button class="button start-button" id="startSim" type="button">Start Asimov Sim</button>
+              </div>
             </div>
             <div class="load-status" id="loadStatus" role="status" tabindex="-1" hidden>
               <strong id="loadTitle">Starting Asimov Sim</strong>
@@ -223,36 +226,69 @@
       <div class="robot-menu-card">
         <button type="button" class="robot-option" data-robot="h1"><img src="assets/h1/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree H1</strong><span>Animation · RL policy</span><span class="robot-option-state"></span></button>
         <button class="button robot-remove" type="button" hidden>Remove</button>
+        <button class="button robot-profile-link" type="button" data-profile="h1" aria-haspopup="dialog" aria-controls="robotProfile">Profile</button>
       </div>
       <div class="robot-menu-card">
         <button type="button" class="robot-option" data-robot="h2"><img src="assets/h2/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree H2</strong><span>Animation · RL policy</span><span class="robot-option-state"></span></button>
         <button class="button robot-remove" type="button" hidden>Remove</button>
+        <button class="button robot-profile-link" type="button" data-profile="h2" aria-haspopup="dialog" aria-controls="robotProfile">Profile</button>
       </div>
       <div class="robot-menu-card">
         <button type="button" class="robot-option" data-robot="r1"><img src="assets/r1/thumbnail.webp?v=582f26076074" loading="lazy" alt="" width="144" height="144"><strong>Unitree R1</strong><span id="r1ModeHint">Animation · RL policy</span><span class="robot-option-state"></span></button>
         <button class="button robot-remove" type="button" hidden>Remove</button>
+        <button class="button robot-profile-link" type="button" data-profile="r1" aria-haspopup="dialog" aria-controls="robotProfile">Profile</button>
       </div>
       <div class="robot-menu-card">
         <button type="button" class="robot-option" data-robot="luna"><img src="assets/luna/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>LimX Luna</strong><span>Animation · Walking policy</span><span class="robot-option-state"></span></button>
         <button class="button robot-remove" type="button" hidden>Remove</button>
+        <button class="button robot-profile-link" type="button" data-profile="luna" aria-haspopup="dialog" aria-controls="robotProfile">Profile</button>
       </div>
       <div class="robot-menu-card">
         <button type="button" class="robot-option" data-robot="oli"><img src="assets/oli/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>LimX Oli</strong><span>Animation · RL policy</span><span class="robot-option-state"></span></button>
         <button class="button robot-remove" type="button" hidden>Remove</button>
+        <button class="button robot-profile-link" type="button" data-profile="oli" aria-haspopup="dialog" aria-controls="robotProfile">Profile</button>
       </div>
       <div class="robot-menu-card">
         <button type="button" class="robot-option" data-robot="ergocub"><img src="assets/ergocub/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>IIT ergoCub</strong><span>Animation · Walking policy</span><span class="robot-option-state"></span></button>
         <button class="button robot-remove" type="button" hidden>Remove</button>
+        <button class="button robot-profile-link" type="button" data-profile="ergocub" aria-haspopup="dialog" aria-controls="robotProfile">Profile</button>
       </div>
       <div class="robot-menu-card imported-option" hidden>
         <button type="button" class="robot-option" data-robot="imported"><svg aria-hidden="true"><use href="#i-robot"/></svg><strong id="importedRobotName">Imported humanoid</strong><span>Animation</span><span class="robot-option-state"></span></button>
         <button class="button robot-remove" type="button" hidden>Remove</button>
+        <button class="button robot-profile-link" type="button" data-profile="imported" aria-haspopup="dialog" aria-controls="robotProfile">Profile</button>
       </div>
     </div>
     <div class="policy-file" id="r1PolicyActions" hidden>
       <a href="https://archive.spacemit.com/spacemit-ai/model_zoo/rl/humanoid_unitree_r1/motion/policy.onnx" target="_blank" rel="noopener">Download R1 checkpoint</a>
       <button class="button" type="button" id="openR1Policy">Load R1 checkpoint</button>
       <input type="file" id="r1PolicyFile" accept=".onnx" hidden>
+    </div>
+  </dialog>
+  <dialog id="robotProfile" class="profile-dialog" aria-labelledby="profileTitle">
+    <div class="dialog-heading">
+      <h2 id="profileTitle">Robot profile</h2>
+      <button class="button close" type="button">Done</button>
+    </div>
+    <div class="profile-selection">
+      <label for="profileRobot">Robot</label>
+      <select id="profileRobot" autofocus></select>
+    </div>
+    <details class="profile-hardware" id="profileHardware" open>
+      <summary>Hardware specifications</summary>
+      <dl class="profile-specs" id="profileSpecs"></dl>
+      <div class="profile-sources" id="profileSources" aria-label="Hardware sources"></div>
+    </details>
+    <div class="profile-workspace">
+      <div class="profile-view" id="profileView"><p id="profileStatus" role="status"></p></div>
+      <section class="profile-controls" aria-labelledby="profileJointTitle">
+        <div class="profile-control-heading">
+          <h3 id="profileJointTitle">Joint controls</h3>
+          <button class="button" id="profileReset" type="button" disabled>Reset pose</button>
+        </div>
+        <p id="profileJointHelp"></p>
+        <div class="profile-joints" id="profileJoints"></div>
+      </section>
     </div>
   </dialog>
   <dialog id="importDialog">
@@ -333,7 +369,7 @@
       startButton.click();
     });
 
-    const preview = import('./js/main.js?v=96f18cd0de51').then(simulator => {
+    const preview = import('./js/main.js?v=6e41673df26f').then(simulator => {
       simulator.preparePreview();
       loading.classList.add('has-preview');
       return { simulator };

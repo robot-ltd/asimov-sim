@@ -25,6 +25,7 @@ const robotOptions = [...document.querySelectorAll('[data-robot]')].map(button =
   state: button.querySelector('.robot-option-state'),
 }));
 const robotDialog = $('robotDialog');
+const robotProfileDialog = $('robotProfile');
 const r1PolicyActions = $('r1PolicyActions');
 const r1PolicyFile = $('r1PolicyFile');
 const robotLabel = $('robotLabel');
@@ -55,6 +56,7 @@ const joystick = { pointer: null, forward: 0, turn: 0 };
 
 let renderer, camera, controls, world, physy, robotModule;
 let environments, importedAsset, importedMixer, r1Checkpoint;
+let profilesLoading;
 let activeRobotId;
 let sceneId = 'home';
 let cameraMode = 'overview';
@@ -163,16 +165,25 @@ async function loadLibraryRobot(id) {
     const asset = await robotModule.loadRobotAsset();
     return makeRobot(id, new robotModule.H1Rig(asset), asset);
   }
-  const model = id === 'r1' ? 'model.glb?v=c5426d02faba' : 'model.glb';
-  const response = await fetch(`assets/${id}/${model}`);
-  if (!response.ok) throw new Error(`Model request returned HTTP ${response.status}.`);
-  const asset = await parseGlb(await response.arrayBuffer());
+  const asset = await loadRobotGlb(id);
   const rig = robotModule.ImportedHumanoidRig.fromGLB(asset.scene);
   if (!rig) throw new Error('The model is missing its joint definitions.');
   rig.space.traverse(node => {
     if (node.isMesh) node.castShadow = node.receiveShadow = true;
   });
   return makeRobot(id, rig);
+}
+
+async function loadRobotGlb(id) {
+  if (id === 'imported') {
+    const file = loadedRobots.get(id)?.asset;
+    if (!file) throw new Error('This robot has been removed.');
+    return parseGlb(await file.arrayBuffer());
+  }
+  const model = id === 'r1' ? 'model.glb?v=c5426d02faba' : 'model.glb';
+  const response = await fetch(`assets/${id}/${model}`);
+  if (!response.ok) throw new Error(`Model request returned HTTP ${response.status}.`);
+  return parseGlb(await response.arrayBuffer());
 }
 
 function spawnAt(environment, [dx, dz]) {
@@ -309,7 +320,10 @@ function refreshRobotControls() {
   $('robotCount').textContent = `${loadedRobots.size} / ${MAX_ROBOTS} robots loaded`;
   $('robotPickerHint').textContent = full ? 'Remove a robot to free a slot.' : '';
   const imported = loadedRobots.get('imported');
-  if (imported) $('importedRobotName').textContent = imported.name;
+  if (imported) {
+    $('importedRobotName').textContent = imported.name;
+    robotDialog.querySelector('[data-profile="imported"]').setAttribute('aria-label', `View ${imported.name} profile`);
+  }
   for (const { id, button, remove, card, state } of robotOptions) {
     const loaded = loadedRobots.has(id);
     const active = id === activeRobotId;
@@ -618,7 +632,7 @@ function updateCamera(dt) {
 function frame(time) {
   const elapsed = previousFrame ? Math.min((time - previousFrame) / 1000, 0.1) : 0;
   previousFrame = time;
-  if (running) {
+  if (running && !robotProfileDialog.open) {
     accumulator += elapsed;
     while (accumulator >= STEP && running) {
       accumulator -= STEP;
@@ -787,6 +801,34 @@ $('help').addEventListener('click', clearInput);
 $('license').addEventListener('click', clearInput);
 $('openImport').addEventListener('click', () => { if (ready) showDialog('importDialog'); });
 $('chooseRobot').addEventListener('click', () => { if (ready) showDialog('robotDialog'); });
+
+async function openRobotProfile(id) {
+  clearInput();
+  try {
+    profilesLoading ??= import('./robot-profile.js?v=c9f65c42482d').then(({ createRobotProfiles }) => createRobotProfiles({
+      dialog: robotProfileDialog, loadGlb: loadRobotGlb, disposeModel: disposeVisual,
+    }));
+    const profiles = await profilesLoading;
+    if (robotProfileDialog.open) return;
+    const entries = Object.entries(libraryNames);
+    const imported = loadedRobots.get('imported');
+    if (imported) entries.push(['imported', imported.name]);
+    profiles.open(entries, id);
+  } catch (error) {
+    if (!robotProfileDialog.open) showDialog('robotProfile');
+    $('profileStatus').textContent = `Could not open robot profiles. ${error.message}`;
+  }
+}
+
+$('openRobotProfiles').addEventListener('click', () => {
+  const selected = Object.keys(libraryNames).find(id => libraryNames[id] === robotName.textContent);
+  openRobotProfile(selected);
+});
+for (const button of document.querySelectorAll('[data-profile]')) {
+  const { profile } = button.dataset;
+  if (profile !== 'imported') button.setAttribute('aria-label', `View ${libraryNames[profile]} profile`);
+  button.addEventListener('click', () => openRobotProfile(profile));
+}
 
 function addRobot(robot, offset) {
   const environment = environments[sceneId];
@@ -965,7 +1007,7 @@ $('importAsset').addEventListener('click', async () => {
         if (node.isMesh) node.castShadow = node.receiveShadow = true;
       });
       if (humanoid) {
-        addRobot(makeRobot('imported', humanoid), offset);
+        addRobot(makeRobot('imported', humanoid, file), offset);
         $('importMessage').textContent = `Loaded ${humanoid.name} and selected it for control.`;
       } else {
         world.add(importedAsset);

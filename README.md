@@ -30,6 +30,7 @@ The existing files are the deployable build. The browser uses local vendored dep
 
 - The viewport previews Residential Lab. Select up to three robot thumbnails, then select **Start Asimov Sim** to load their walking policies. The first selected robot is the one you control. The H1 is selected by default.
 - Open **Robots** to **Add** or **Remove** individual robots in the scene. Choose **Take control** on a loaded robot to drive it.
+- Open **Robot profiles** before startup or **Profile** on a card in the Robots menu to see published hardware specs and test joint ranges. The sliders pose a separate preview robot. **Reset pose** restores its neutral joint positions.
 - Hold **W / S** to move forward or backward and **A / D** to turn. Arrow keys and the on-screen pad work too.
 - On a phone, tap **Touch Mode** in the viewport. Drag the left joystick up or down to walk and sideways to turn. Use **Jump** and **Switch robot** on the right, then tap **Exit Touch Mode** to return to the simulator layout.
 - In **Animation**, press **Space** or **Jump**. PhysY wraps the CPU PhysX WASM character controller for gravity, jumping and collisions. three.js animates the built-in robots and compatible imported humanoids.
