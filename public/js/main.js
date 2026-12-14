@@ -8,7 +8,6 @@ const modeButtons = [...document.querySelectorAll('[data-mode]')];
 const sceneButtons = [...document.querySelectorAll('[data-scene]')];
 const cameraButtons = [...document.querySelectorAll('[data-camera]')];
 const moveButtons = [...document.querySelectorAll('[data-key]')];
-const jumpButtons = moveButtons.filter(button => button.dataset.key === 'Space');
 const policyButton = modeButtons.find(button => button.dataset.mode === 'policy');
 const policyLabel = $('policyLabel');
 const touchEntry = $('enterTouch');
@@ -21,7 +20,10 @@ const touchActions = touchControls.querySelector('.touch-actions');
 const outsideViewport = document.querySelectorAll('.topbar, .workspace-heading, .inspector, footer');
 const robotName = document.querySelector('.robot-card h2');
 const robotDetail = document.querySelector('.robot-card p');
-const robotOptions = [...document.querySelectorAll('[data-robot]')];
+const robotOptions = [...document.querySelectorAll('[data-robot]')].map(button => ({
+  id: button.dataset.robot, button, remove: button.nextElementSibling, card: button.parentElement,
+  state: button.querySelector('.robot-option-state'),
+}));
 const robotDialog = $('robotDialog');
 const r1PolicyActions = $('r1PolicyActions');
 const r1PolicyFile = $('r1PolicyFile');
@@ -33,7 +35,7 @@ const STEP = 0.02;
 const IDLE_INPUT = { forward: 0, turn: 0, jump: false };
 const MAX_ANIMATION_SPEED = 1.4;
 const MAX_POLICY_SPEED = 0.9;
-const MAX_ROBOTS = 3;
+const MAX_ROBOTS = Number($('startupRobots').dataset.limit);
 const spawnOffsets = [[0, 0], [0, -1.25], [1.35, 0], [-1.35, 0], [0, 1.25], [1.35, -1.25], [-1.35, -1.25]];
 const libraryNames = { h1: 'Unitree H1', h2: 'Unitree H2', r1: 'Unitree R1', luna: 'LimX Luna', oli: 'LimX Oli', ergocub: 'IIT ergoCub' };
 const walkingDetails = { luna: 'Model-based walking with balance assistance.', ergocub: 'IIT’s learned gait with simulated balance assistance.' };
@@ -163,7 +165,7 @@ async function loadLibraryRobot(id) {
   }
   const model = id === 'r1' ? 'model.glb?v=c5426d02faba' : 'model.glb';
   const response = await fetch(`assets/${id}/${model}`);
-  if (!response.ok) throw new Error(`Could not load ${libraryNames[id]} (${response.status}).`);
+  if (!response.ok) throw new Error(`Model request returned HTTP ${response.status}.`);
   const asset = await parseGlb(await response.arrayBuffer());
   const rig = robotModule.ImportedHumanoidRig.fromGLB(asset.scene);
   if (!rig) throw new Error('The model is missing its joint definitions.');
@@ -193,6 +195,7 @@ function chooseSpawn(environment, except = null, checkPositions = false) {
 
 function setCamera(value) {
   if (!camera) return;
+  if (value === 'follow' && !activeRobot()) value = 'overview';
   cameraMode = value;
   controls.enableRotate = value !== 'top';
   controls.enablePan = value !== 'follow';
@@ -268,19 +271,29 @@ function readInput() {
 }
 
 function refreshMode() {
-  const { id, name, mode, policyError, rigSpeed, policySpeed } = activeRobot();
+  const robot = activeRobot();
+  const mode = robot?.mode;
+  const busy = policyLoading || robotLoading;
+  setPressed(modeButtons, 'mode', mode);
+  for (const button of modeButtons) button.disabled = !robot || busy;
+  for (const button of moveButtons) button.disabled = !robot || (button.dataset.key === 'Space' && mode === 'policy');
+  $('speed').disabled = !robot;
+  if (!robot) {
+    policyLabel.textContent = 'RL policy';
+    $('modeDetail').textContent = 'Add a robot to use locomotion controls.';
+    $('engine').textContent = $('speedValue').value = '—';
+    return;
+  }
+  const { id, name, policyError, rigSpeed, policySpeed } = robot;
   const walkingDetail = walkingDetails[id];
   policyLabel.textContent = walkingDetail ? 'Walking policy' : 'RL policy';
-  setPressed(modeButtons, 'mode', mode);
-  modeButtons.find(button => button.dataset.mode === 'rig').disabled = policyLoading || robotLoading;
-  policyButton.disabled = id === 'imported' || policyLoading || robotLoading;
+  policyButton.disabled = id === 'imported' || busy;
   const source = { h1: 'Unitree', h2: 'NVIDIA', r1: 'SpacemiT', oli: 'LimX Dynamics' }[id];
   const policyDetail = `${walkingDetail ?? `${source}’s pretrained walking policy.`} Jump unavailable.`;
   $('modeDetail').textContent = policyLoading ? `Loading the ${name} policy and MuJoCo…` : policyError || (mode === 'rig'
     ? 'Rigged walk and jump with PhysX collisions.'
     : policyDetail);
   $('engine').textContent = mode === 'rig' ? 'PhysY / PhysX' : 'MuJoCo WASM';
-  for (const button of jumpButtons) button.disabled = mode === 'policy';
   $('speed').max = mode === 'rig' ? MAX_ANIMATION_SPEED : walkingLimits[id]?.speed ?? MAX_POLICY_SPEED;
   $('speed').value = mode === 'rig' ? rigSpeed : policySpeed;
   refreshSpeed();
@@ -290,39 +303,50 @@ function refreshRobotControls() {
   const busy = policyLoading || robotLoading;
   viewportSwitch.disabled = touchSwitch.disabled = busy || loadedRobots.size < 2;
   $('chooseRobot').disabled = busy;
-  $('removeSelectedRobot').disabled = busy || loadedRobots.size < 2;
-  const full = loadedRobots.size >= MAX_ROBOTS;
+  const full = loadedRobots.size === MAX_ROBOTS;
+  touchEntry.disabled = !ready || !activeRobot();
+  cameraButtons.find(button => button.dataset.camera === 'follow').disabled = !activeRobot();
   $('robotCount').textContent = `${loadedRobots.size} / ${MAX_ROBOTS} robots loaded`;
-  $('robotPickerHint').textContent = full ? 'Remove a robot to make room for another.' : 'Choose a thumbnail to add a robot or take control.';
+  $('robotPickerHint').textContent = full ? 'Remove a robot to free a slot.' : '';
   const imported = loadedRobots.get('imported');
   if (imported) $('importedRobotName').textContent = imported.name;
-  for (const button of robotOptions) {
-    const id = button.dataset.robot;
+  for (const { id, button, remove, card, state } of robotOptions) {
     const loaded = loadedRobots.has(id);
-    button.hidden = id === 'imported' && !loaded;
-    button.disabled = busy || (full && !loaded);
-    button.setAttribute('aria-pressed', String(id === activeRobotId));
-    button.querySelector('.robot-option-state').textContent = id === activeRobotId ? 'In control' : loaded ? 'Loaded' : 'Add robot';
+    const active = id === activeRobotId;
+    const name = libraryNames[id] ?? imported?.name ?? 'Imported humanoid';
+    card.hidden = id === 'imported' && !loaded;
+    card.classList.toggle('is-active', active);
+    button.disabled = busy || active || (full && !loaded);
+    const action = active ? 'In control' : loaded ? 'Take control' : 'Add';
+    state.textContent = action;
+    button.setAttribute('aria-label', active ? `${name}, in control` : loaded ? `Take control of ${name}` : `Add ${name}`);
+    remove.hidden = !loaded;
+    remove.disabled = busy;
+    if (loaded) remove.setAttribute('aria-label', `Remove ${name}`);
   }
 }
 
 function refreshRobot() {
-  const { id, name, rig } = activeRobot();
-  robotName.textContent = robotLabelName.textContent = $('touchRobot').textContent = name;
-  const detail = id === 'h1' ? '10 leg joints' : `${rig.jointCount} rotary joints`;
-  robotDetail.textContent = `${id === 'imported' ? 'Imported humanoid' : 'Humanoid'} · ${detail}`;
+  const { id, name, rig } = activeRobot() ?? {};
+  robotName.textContent = robotLabelName.textContent = $('touchRobot').textContent = name ?? 'No robot loaded';
+  if (rig) {
+    const detail = id === 'h1' ? '10 leg joints' : `${rig.jointCount} rotary joints`;
+    robotDetail.textContent = `${id === 'imported' ? 'Imported humanoid' : 'Humanoid'} · ${detail}`;
+  } else {
+    robotDetail.textContent = 'Open Robots to add one.';
+  }
   refreshRobotControls();
   refreshMode();
 }
 
 function selectRobot(value) {
-  if (!loadedRobots.has(value)) return;
+  if (value !== undefined && !loadedRobots.has(value)) return;
   const previous = activeRobot();
   clearInput();
   activeRobotId = value;
   const selected = activeRobot();
   if (previous?.mode === 'policy' && previous.policy.fallen) running = true;
-  if (selected.mode === 'policy' && selected.policy.fallen) running = false;
+  if (selected?.mode === 'policy' && selected.policy.fallen) running = false;
   refreshRobot();
   refreshTransport();
   refreshTelemetry(0);
@@ -359,8 +383,8 @@ function refreshSpeed() {
 }
 
 function refreshTransport() {
-  const { mode, policy } = activeRobot();
-  const fallen = mode === 'policy' && policy.fallen;
+  const robot = activeRobot();
+  const fallen = robot?.mode === 'policy' && robot.policy.fallen;
   const text = !ready ? 'STARTING' : fallen ? 'FALLEN' : running ? 'RUNNING' : 'PAUSED';
   $('stateText').textContent = text;
   $('stateText').dataset.running = String(text === 'RUNNING');
@@ -506,7 +530,7 @@ async function activatePolicy(robot) {
 
 async function selectMode(value) {
   const robot = activeRobot();
-  if (robot.id === 'imported' || value === robot.mode || policyLoading || robotLoading) return;
+  if (!robot || robot.id === 'imported' || value === robot.mode || policyLoading || robotLoading) return;
   robot.policyError = '';
   clearInput();
   if (value === 'policy') {
@@ -533,17 +557,19 @@ async function selectMode(value) {
 
 function tick() {
   const robot = activeRobot();
-  const input = readInput();
-  jumpQueued = false;
-  if (robot.mode === 'policy') robot.policy.step(input);
-  else {
-    robot.body.move(STEP, input);
-    physy.step(STEP);
+  if (robot) {
+    const input = readInput();
+    jumpQueued = false;
+    if (robot.mode === 'policy') robot.policy.step(input);
+    else {
+      robot.body.move(STEP, input);
+      physy.step(STEP);
+    }
+    syncRobot(robot, STEP);
   }
   if (importedMixer) importedMixer.update(STEP);
   simTime += STEP;
-  syncRobot(robot, STEP);
-  if (robot.mode === 'policy' && robot.policy.fallen) {
+  if (robot?.mode === 'policy' && robot.policy.fallen) {
     running = false;
     accumulator = 0;
     refreshTransport();
@@ -552,10 +578,13 @@ function tick() {
 
 function refreshTelemetry(fps) {
   if (fps) $('fps').textContent = `${fps} fps`;
-  if (activeRobot()) {
-    const [x, y, z] = activeRobot().rig.position;
+  const robot = activeRobot();
+  if (robot) {
+    const [x, y, z] = robot.rig.position;
     $('height').textContent = `${y.toFixed(2)} m`;
     $('position').textContent = `${x.toFixed(2)} / ${z.toFixed(2)} m`;
+  } else {
+    $('height').textContent = $('position').textContent = '—';
   }
   const t = Math.round(simTime * 100);
   const pad = number => String(number).padStart(2, '0');
@@ -563,7 +592,13 @@ function refreshTelemetry(fps) {
 }
 
 function updateCamera(dt) {
-  const [x, y, z] = activeRobot().rig.position;
+  const robot = activeRobot();
+  if (!robot) {
+    robotLabel.hidden = true;
+    controls.update();
+    return;
+  }
+  const [x, y, z] = robot.rig.position;
   if (cameraMode === 'follow') {
     followTarget.set(x, y, z).sub(controls.target).multiplyScalar(1 - Math.exp(-8 * dt));
     controls.target.add(followTarget);
@@ -605,7 +640,7 @@ function frame(time) {
 function primaryAction() {
   if (!ready) return;
   const robot = activeRobot();
-  if (robot.mode === 'policy' && robot.policy.fallen) {
+  if (robot?.mode === 'policy' && robot.policy.fallen) {
     running = true;
     resetRobot(robot, environments[sceneId]);
     refreshTransport();
@@ -618,8 +653,7 @@ function primaryAction() {
 }
 
 function issueKey(key) {
-  const { mode, body } = activeRobot();
-  if (key === 'Space' && mode === 'rig' && body?.grounded) jumpQueued = true;
+  if (key === 'Space' && activeRobot()?.body?.grounded) jumpQueued = true;
 }
 
 document.addEventListener('keydown', event => {
@@ -640,7 +674,7 @@ document.addEventListener('keydown', event => {
     return;
   }
   const key = aliases[event.code] ?? event.code;
-  if (!movementKeys.has(key) || (key === 'Space' && event.target.matches('button:focus-visible'))) return;
+  if (!activeRobot() || !movementKeys.has(key) || (key === 'Space' && event.target.matches('button:focus-visible'))) return;
   event.preventDefault();
   if (!event.repeat) issueKey(key);
   held.add(key);
@@ -760,7 +794,15 @@ function addRobot(robot, offset) {
   resetRobot(robot, environment);
   loadedRobots.set(robot.id, robot);
   world.add(robot.rig.space);
-  selectRobot(robot.id);
+  if (!activeRobot() || robot.id === 'imported') selectRobot(robot.id);
+  else refreshRobotControls();
+}
+
+async function addLibraryRobot(id) {
+  const robot = await loadLibraryRobot(id);
+  await activatePolicy(robot);
+  addRobot(robot);
+  return robot;
 }
 
 function detachRobot(robot) {
@@ -778,45 +820,50 @@ function selectRemainingRobot() {
   else refreshRobot();
 }
 
-for (const button of robotOptions) {
+for (const { id, button, remove } of robotOptions) {
   button.addEventListener('click', async () => {
     if (robotLoading || policyLoading) return;
-    const id = button.dataset.robot;
     if (loadedRobots.has(id)) {
       selectRobot(id);
       robotDialog.close();
       return;
     }
     if (loadedRobots.size >= MAX_ROBOTS) return;
+    const hadFocus = document.activeElement === button;
     robotLoading = true;
     refreshRobotControls();
     refreshMode();
     $('robotMessage').textContent = `Loading ${libraryNames[id]} and its walking policy…`;
     try {
-      const robot = await loadLibraryRobot(id);
-      await activatePolicy(robot);
-      addRobot(robot);
+      const robot = await addLibraryRobot(id);
+      $('robotMessage').textContent = robot.policyError
+        ? `${robot.name} added. ${robot.policyError}`
+        : `${robot.name} added.`;
     } catch (error) {
-      $('robotMessage').textContent = error.message;
+      $('robotMessage').textContent = `Could not load ${libraryNames[id]}. ${error.message}`;
     } finally {
       robotLoading = false;
       refreshRobotControls();
       refreshMode();
     }
-    if (loadedRobots.has(id)) robotDialog.close();
+    const focus = document.activeElement;
+    if (hadFocus && robotDialog.open && (focus === robotDialog || !robotDialog.contains(focus))) {
+      (button.disabled ? remove : button).focus({ preventScroll: true });
+    }
+  });
+  remove.addEventListener('click', () => {
+    if (robotLoading || policyLoading) return;
+    const robot = loadedRobots.get(id);
+    if (!robot) return;
+    if (id === 'imported') clearVisualAsset();
+    else {
+      detachRobot(robot);
+      selectRemainingRobot();
+    }
+    (id === 'imported' ? robotDialog.querySelector('.close') : button).focus({ preventScroll: true });
+    $('robotMessage').textContent = `${robot.name} removed.`;
   });
 }
-$('removeSelectedRobot').addEventListener('click', () => {
-  if (loadedRobots.size < 2 || robotLoading || policyLoading) return;
-  const robot = activeRobot();
-  if (robot.id === 'imported') clearVisualAsset();
-  else {
-    detachRobot(robot);
-    selectRemainingRobot();
-  }
-  robotOptions.find(button => button.dataset.robot === activeRobotId).focus();
-  $('robotMessage').textContent = `${robot.name} removed.`;
-});
 robotDialog.addEventListener('close', () => { $('robotMessage').textContent = ''; });
 
 $('openR1Policy').addEventListener('click', () => r1PolicyFile.click());
@@ -911,10 +958,6 @@ $('importAsset').addEventListener('click', async () => {
         disposeVisual(humanoid.space);
         throw new Error('All three robot slots are full. Remove a robot in Robots before importing another.');
       }
-      if (!humanoid && previous && loadedRobots.size === 1) {
-        disposeVisual(asset.scene);
-        throw new Error('Add another robot in Robots before replacing the last robot with a visual asset.');
-      }
       const offset = humanoid ? chooseSpawn(environments[sceneId], previous, true) : null;
       clearVisualAsset();
       importedAsset = humanoid?.space ?? asset.scene;
@@ -958,10 +1001,6 @@ $('importAsset').addEventListener('click', async () => {
 });
 $('removeAsset').addEventListener('click', () => {
   if (robotLoading || policyLoading) return;
-  if (loadedRobots.size === 1 && loadedRobots.has('imported')) {
-    $('importMessage').textContent = 'Add another robot in Robots before clearing the last robot.';
-    return;
-  }
   clearVisualAsset();
   if (environments.imported) {
     if (sceneId === 'imported') selectScene('home');
@@ -980,33 +1019,38 @@ export function preparePreview() {
   renderer.render(world, camera);
 }
 
-export async function start(id = 'h1') {
-  if (!Object.hasOwn(libraryNames, id)) throw new Error('Choose a robot from the library.');
-  try {
-    environments.flat = buildFlat();
-    $('loadDetail').textContent = `Loading ${libraryNames[id]} and local physics…`;
-    const [robots, { PhysY }] = await Promise.all([
-      import('./robot.js?v=357c5ef03157'),
-      import('./physy.js?v=b8bebfaa6faf'),
-    ]);
-    robotModule = robots;
-    const [robot, physics] = await Promise.all([loadLibraryRobot(id), PhysY.create()]);
-    physy = physics;
-    activeRobotId = id;
-    robot.spawnOffset = spawnOffsets[0];
-    loadedRobots.set(id, robot);
-    world.add(robot.rig.space);
-    $('loadDetail').textContent = `Loading the ${libraryNames[id]} policy and MuJoCo…`;
-    await activatePolicy(robot);
-    ready = true;
-    selectScene('home');
-    refreshRobot();
-    touchEntry.disabled = false;
-    $('speed').disabled = false;
-    reportAt = performance.now();
-    requestAnimationFrame(frame);
-  } catch (error) {
-    ready = false;
-    throw error;
+export async function start(selection = 'h1') {
+  const ids = Array.isArray(selection) ? selection : [selection];
+  if (!ids.length || ids.length > MAX_ROBOTS || new Set(ids).size !== ids.length ||
+      ids.some(id => !Object.hasOwn(libraryNames, id))) {
+    throw new Error(`Choose 1 to ${MAX_ROBOTS} robots from the library.`);
+  }
+  environments.flat = buildFlat();
+  $('loadDetail').textContent = 'Loading local physics…';
+  const [robots, { PhysY }] = await Promise.all([
+    import('./robot.js?v=357c5ef03157'),
+    import('./physy.js?v=b8bebfaa6faf'),
+  ]);
+  robotModule = robots;
+  physy = await PhysY.create();
+  selectScene('home');
+  const errors = [];
+  for (const [index, id] of ids.entries()) {
+    $('loadDetail').textContent = `Loading ${libraryNames[id]} and its walking policy (${index + 1} of ${ids.length})…`;
+    try {
+      await addLibraryRobot(id);
+    } catch (error) {
+      errors.push(`Could not load ${libraryNames[id]}. ${error.message}`);
+    }
+  }
+  if (!activeRobot()) throw new Error(errors.join(' '));
+  ready = true;
+  refreshRobot();
+  refreshTransport();
+  reportAt = performance.now();
+  requestAnimationFrame(frame);
+  if (errors.length) {
+    $('robotMessage').textContent = errors.join(' ');
+    showDialog('robotDialog');
   }
 }
