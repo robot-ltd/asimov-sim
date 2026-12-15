@@ -1,5 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
+<link rel="icon" href="../public/assets/favicon-32.png">
 <title>Android A1 and Android PW1 walking checks</title>
 <!-- Serve the repository root with python3 -m http.server 8001 --bind 127.0.0.1
      and open http://127.0.0.1:8001/tools/test_android.html in a browser. -->
@@ -24,7 +25,7 @@ const [policy, glb] = await Promise.all([
 const rig = ImportedHumanoidRig.fromGLB(glb.scene);
 check(rig.name === 'Android A1', 'The GLB imports as Android A1.');
 const floor = { boxes: [], spawn: [0, 0, 0] };
-policy.load(floor);
+policy.load(floor, { obstacleCount: 2, capsule: rig.capsule });
 check(rig.joints.size === 27 && policy.joints.every(name => rig.joints.has(name)),
   'The 27-joint visual rig contains all 10 walking joints.');
 check([...rig.joints.values()].every(({ min, max }) =>
@@ -152,6 +153,26 @@ for (const direction of [-1, 1]) {
   }
   check(!policy.fallen && policy.data.qpos[2] > .4,
     'Repeated diagonal reversals starting ' + (direction > 0 ? 'left' : 'right') + ' stay upright.');
+}
+// Block the path with the second parked robot. Exercise physical contacts
+// directly as well as the normal approach limiter, then vacate the path.
+const side = { ...rig.capsule, position: [0, 0, -1.25] };
+const ahead = { radius: 0.28, height: 0.94, position: [1.35, 0, 0] };
+for (const brake of [false, true]) {
+  policy.reset(floor.spawn);
+  policy.setRobotObstacles([side, ahead]);
+  const q = policy.data.qpos;
+  let closest = Infinity;
+  for (let i = 0; i < 200; i++) {
+    policy.step({ forward: brake ? policy.limitApproach(.5) : .5, turn: 0 });
+    closest = Math.min(closest, Math.hypot(q[0] - ahead.position[0], q[1]));
+  }
+  check(!policy.fallen && closest >= rig.capsule.radius + ahead.radius - .01 && closest < .65,
+    `A parked robot blocks Android A1 ${brake ? 'with' : 'without'} approach braking.`);
+  if (brake) check(policy.limitApproach(-.5) === -.5, 'Contact allows reversing away.');
+  policy.setRobotObstacles([side]);
+  for (let i = 0; i < 150; i++) policy.step({ forward: policy.limitApproach(.5), turn: 0 });
+  check(!policy.fallen && q[0] > 1.65, 'Removing a robot clears its collision shape.');
 }
 policy.discard(floor);
 policy.vfs.delete();

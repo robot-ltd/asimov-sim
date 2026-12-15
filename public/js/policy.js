@@ -5,6 +5,8 @@ const OBSERVATIONS = 41;
 const ACTIONS = 10;
 const GATES = 4 * STATE;
 const DT = 0.002;
+const PARKED_Z = -10; // Keep unused obstacles below the floor.
+const BRAKE_TIME = 0.38; // Seconds of clearance to finish the current stride.
 export const H1_DECIMATION = 10;
 const DEFAULT = [0, 0, -0.1, 0.3, -0.2, 0, 0, -0.1, 0.3, -0.2];
 const KP = [150, 150, 150, 200, 40, 150, 150, 150, 200, 40];
@@ -98,12 +100,27 @@ export class PolicySimulation {
     this.models = new WeakMap();
   }
 
-  load(environment) {
+  load(environment, { obstacleCount = 0, capsule } = {}) {
+    this.obstacles = [];
+    this.capsule = capsule;
     let compiled = this.models.get(environment);
     if (!compiled) {
       const colliders = environment.boxes.map(({ center: [x, y, z], size: [w, h, d] }) =>
         `<geom type="box" pos="${x} ${-z} ${y}" size="${w / 2} ${d / 2} ${h / 2}"/>`).join('');
-      const xml = this.robotXML.replace('<worldbody>', `<option timestep="${this.timestep ?? DT}"/><worldbody>
+      // Append movable, massless obstacles so robot joint indices, mass and
+      // policy inputs stay unchanged when another robot joins or leaves.
+      let xml = this.robotXML;
+      if (obstacleCount) {
+        // Bit 4 pairs the pelvis only with parked robots. Keep the same
+        // clearance as PhysX so a switch in contact starts outside the other capsule.
+        const core = `<geom type="capsule" size="${capsule.radius + capsule.contactOffset} ${capsule.radius}"
+          mass="0" contype="4" conaffinity="0"/>`;
+        const obstacle = `<body mocap="true" pos="0 0 ${PARKED_Z}">
+          <geom type="capsule" size=".4 1" mass="0" contype="1" conaffinity="4"/></body>`;
+        xml = xml.replace(/<worldbody>\s*<body\b[^>]*>/, '$&' + core)
+          .replace('</worldbody>', obstacle.repeat(obstacleCount) + '</worldbody>');
+      }
+      xml = xml.replace('<worldbody>', `<option timestep="${this.timestep ?? DT}"/><worldbody>
         <geom name="floor" type="plane" pos="0 0 ${environment.groundY ?? 0}" size="0 0 0.05"/>${colliders}`);
       const model = this.mj.MjModel.from_xml_string(xml, this.vfs);
       if (!this.matchesModel(model)) {
@@ -116,6 +133,53 @@ export class PolicySimulation {
     this.model = compiled.model;
     this.data = compiled.data;
     this.reset(environment.spawn);
+  }
+
+  setRobotObstacles(others) {
+    const { model, data } = this;
+    this.obstacles = others;
+    for (let slot = 0; slot < model.nmocap; slot++) {
+      const geom = model.ngeom - model.nmocap + slot;
+      const body = others[slot];
+      if (!body) {
+        data.mocap_pos.set([0, 0, PARKED_Z - model.geom_rbound[geom]], 3 * slot);
+        continue;
+      }
+      const { position: [x, y, z], radius, height } = body;
+      const half = height / 2; // PhysX reports the shaft length without end caps.
+      const extent = half + radius;
+      data.mocap_pos.set([x, -z, y + extent], 3 * slot);
+      // Each appended body has one centred, upright geom. Resize its bounds
+      // too, including for imported rigs taller than the built-in robots.
+      const node = model.body_bvhadr[model.geom_bodyid[geom]];
+      model.geom_size.set([radius, half], 3 * geom);
+      model.geom_rbound[geom] = extent;
+      model.geom_aabb.set([radius, radius, extent], 6 * geom + 3);
+      model.bvh_aabb.set([radius, radius, extent], 6 * node + 3);
+    }
+  }
+
+  limitApproach(forward) {
+    if (!forward || !this.obstacles.length) return forward;
+    // Brake along the intended path before the next stride hits a robot.
+    // MuJoCo still resolves actual contact, including lateral drift and limbs.
+    const [x, y, z, w, qx, qy, qz] = this.data.qpos;
+    const yaw = Math.atan2(2 * (w * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz));
+    const sign = Math.sign(forward);
+    const ux = sign * Math.cos(yaw), uy = sign * Math.sin(yaw);
+    const half = this.capsule.height / 2 + this.capsule.radius;
+    let speed = Math.abs(forward);
+    for (const { position, radius, height } of this.obstacles) {
+      if (z + half < position[1] || z - half > position[1] + height + 2 * radius) continue;
+      const dx = position[0] - x, dy = -position[2] - y;
+      const ahead = dx * ux + dy * uy;
+      const across = dx * uy - dy * ux;
+      const reach = radius + this.capsule.radius + 2 * this.capsule.contactOffset;
+      if (ahead <= 0 || Math.abs(across) >= reach) continue;
+      const gap = ahead - Math.sqrt(reach ** 2 - across ** 2);
+      speed = Math.min(speed, Math.max(0, gap / BRAKE_TIME));
+    }
+    return sign * speed;
   }
 
   matchesModel(model) {

@@ -1,4 +1,4 @@
-import { getMujoco, PolicySimulation } from './policy.js?v=a31ab97062b5';
+import { getMujoco, PolicySimulation } from './policy.js?v=74bb2d43e9aa';
 
 const STEP = 0.02;
 const SUBSTEPS = 10;

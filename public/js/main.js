@@ -66,6 +66,7 @@ let renderer, camera, controls, world, physy, robotModule;
 let environments, importedAsset, importedMixer, r1Checkpoint;
 let profilesLoading;
 let activeRobotId;
+let obstaclesDirty = true;
 let sceneId = 'home';
 let cameraMode = 'overview';
 let showRobotLabel = false;
@@ -199,17 +200,26 @@ function spawnAt(environment, [dx, dz]) {
   return [x + dx, y, z + dz];
 }
 
-function chooseSpawn(environment, except = null, checkPositions = false) {
+function chooseSpawn(environment, capsule, except = null) {
   const others = [...loadedRobots.values()].filter(robot => robot !== except);
+  const clear = offset => {
+    const [x, , z] = spawnAt(environment, offset);
+    return others.every(({ rig }) => {
+      const [ox, , oz] = rig.position;
+      return Math.hypot(ox - x, oz - z) > capsule.radius + rig.capsule.radius + 2 * capsule.contactOffset;
+    });
+  };
+  // Keep the original spot on a mode change unless another robot now occupies it.
+  if (except && clear(except.spawnOffset)) return except.spawnOffset;
   const free = spawnOffsets.filter(offset => others.every(robot => robot.spawnOffset !== offset));
-  return free.find(offset => {
+  const available = free.filter(clear);
+  return available.find(offset => {
     const [x, y, z] = spawnAt(environment, offset);
-    return (!checkPositions || others.every(({ rig }) => Math.hypot(rig.position[0] - x, rig.position[2] - z) > 0.9))
-      && environment.boxes.every(({ center, size }) => center[1] + size[1] / 2 <= y + 0.02
-        || center[1] - size[1] / 2 >= y + 1.85
-        || Math.abs(center[0] - x) > size[0] / 2 + 0.4
-        || Math.abs(center[2] - z) > size[2] / 2 + 0.4);
-  }) ?? free[0];
+    return environment.boxes.every(({ center, size }) => center[1] + size[1] / 2 <= y + 0.02
+      || center[1] - size[1] / 2 >= y + 1.85
+      || Math.abs(center[0] - x) > size[0] / 2 + 0.4
+      || Math.abs(center[2] - z) > size[2] / 2 + 0.4);
+  }) ?? available[0] ?? free[0];
 }
 
 function setCamera(value) {
@@ -379,6 +389,7 @@ function selectRobot(value) {
   const previous = activeRobot();
   clearInput();
   activeRobotId = value;
+  obstaclesDirty = true;
   const selected = activeRobot();
   if (previous?.mode === 'policy' && previous.policy.fallen) running = true;
   if (selected?.mode === 'policy' && selected.policy.fallen) running = false;
@@ -433,31 +444,51 @@ function syncRobot({ mode, rig, policy, body }, dt) {
   else rig.animate(body, dt);
 }
 
-function resetRobot(robot, environment) {
-  const spawn = spawnAt(environment, robot.spawnOffset);
+function resetRobot(robot, environment, offset = chooseSpawn(environment, robot.rig.capsule, robot)) {
+  robot.spawnOffset = offset;
+  const spawn = spawnAt(environment, offset);
+  obstaclesDirty = true;
   robot.rig.reset();
   if (robot.mode === 'policy') {
     try {
       loadPolicyScene(robot, environment);
       robot.policy.reset(spawn);
+      robot.pelvisHeight = robot.policy.data.qpos[2] - spawn[1];
     } catch (error) {
       reportPolicyError(robot, error);
       robot.mode = 'rig';
     }
   }
-  if (robot.mode === 'rig') {
-    if (robot.body) robot.body.reset(spawn);
-    else robot.body = physy.addCharacter(spawn, robot.rig.capsule);
-    robot.body.move(STEP, IDLE_INPUT);
-  }
+  if (robot.body) robot.body.reset(spawn);
+  else robot.body = physy.addCharacter(spawn, robot.rig.capsule);
+  if (robot.mode === 'rig') robot.body.move(STEP, IDLE_INPUT);
   syncRobot(robot, 1);
+}
+
+function syncRobotObstacles(active) {
+  // Only the active robot moves. Position the other controllers once when
+  // control, the roster or a spawn changes, even in mixed locomotion modes.
+  const others = [];
+  for (const robot of loadedRobots.values()) {
+    if (robot === active) continue;
+    if (robot.mode === 'policy') {
+      const position = robot.rig.position;
+      if (position.every(Number.isFinite)) {
+        position[1] -= robot.pelvisHeight;
+        robot.body.reset(position);
+      }
+    }
+    others.push({ position: robot.body.position, ...robot.rig.capsule });
+  }
+  if (active.mode === 'policy') active.policy.setRobotObstacles(others);
+  obstaclesDirty = false;
 }
 
 function resetSimulation() {
   if (!ready) return;
   clearInput();
   const environment = environments[sceneId];
-  for (const robot of loadedRobots.values()) resetRobot(robot, environment);
+  for (const robot of loadedRobots.values()) resetRobot(robot, environment, robot.spawnOffset);
   accumulator = 0;
   simTime = 0;
   refreshMode();
@@ -499,22 +530,22 @@ function selectScene(value) {
 
 async function createLibraryPolicy({ id, asset }) {
   if (id === 'h1') {
-    const [{ PolicySimulation }, weights] = await Promise.all([import('./policy.js?v=a31ab97062b5'), robotModule.loadWeights()]);
+    const [{ PolicySimulation }, weights] = await Promise.all([import('./policy.js?v=74bb2d43e9aa'), robotModule.loadWeights()]);
     return PolicySimulation.create(asset, weights);
   }
   if (id === 'luna') {
-    const { LunaWalkingSimulation } = await import('./luna-policy.js?v=b616f43b55b8');
+    const { LunaWalkingSimulation } = await import('./luna-policy.js?v=c007f5fb0dbb');
     return LunaWalkingSimulation.create();
   }
   if (id === 'android') {
-    const { createAndroidPolicy } = await import('./android-policy.js?v=042709688f60');
+    const { createAndroidPolicy } = await import('./android-policy.js?v=a4d2d00cca9c');
     return createAndroidPolicy();
   }
   if (id === 'oli' || id === 'ergocub') {
-    const { createJointWalking } = await import('./joint-walking.js?v=e32f8d037487');
+    const { createJointWalking } = await import('./joint-walking.js?v=b1e181d57306');
     return createJointWalking(id);
   }
-  const { VelocityPolicySimulation, loadR1Checkpoint } = await import('./velocity-policy.js?v=b3bbadd7e326');
+  const { VelocityPolicySimulation, loadR1Checkpoint } = await import('./velocity-policy.js?v=71a0bc357238');
   if (id === 'r1' && !r1Checkpoint) {
     try {
       r1Checkpoint = await loadR1Checkpoint();
@@ -547,7 +578,7 @@ function releasePolicyScene(policy, environment) {
 function loadPolicyScene(robot, environment) {
   if (robot.policyEnvironment === environment) return;
   try {
-    robot.policy.load(environment);
+    robot.policy.load(environment, { obstacleCount: MAX_ROBOTS - 1, capsule: robot.rig.capsule });
     robot.policyEnvironment = environment;
   } catch (error) {
     releasePolicyScene(robot.policy, environment);
@@ -560,8 +591,6 @@ async function activatePolicy(robot) {
     robot.policy ??= await createLibraryPolicy(robot);
     loadPolicyScene(robot, environments[sceneId]);
     robot.mode = 'policy';
-    if (robot.body) physy.removeCharacter(robot.body);
-    robot.body = null;
   } catch (error) {
     reportPolicyError(robot, error);
   }
@@ -597,10 +626,13 @@ async function selectMode(value) {
 function tick() {
   const robot = activeRobot();
   if (robot) {
+    if (obstaclesDirty) syncRobotObstacles(robot);
     const input = readInput();
     jumpQueued = false;
-    if (robot.mode === 'policy') robot.policy.step(input);
-    else {
+    if (robot.mode === 'policy') {
+      input.forward = robot.policy.limitApproach(input.forward);
+      robot.policy.step(input);
+    } else {
       robot.body.move(STEP, input);
       physy.step(STEP);
     }
@@ -857,8 +889,7 @@ for (const button of document.querySelectorAll('[data-profile]')) {
 
 function addRobot(robot, offset) {
   const environment = environments[sceneId];
-  robot.spawnOffset = offset ?? chooseSpawn(environment, null, true);
-  resetRobot(robot, environment);
+  resetRobot(robot, environment, offset ?? chooseSpawn(environment, robot.rig.capsule));
   loadedRobots.set(robot.id, robot);
   world.add(robot.rig.space);
   if (!activeRobot() || robot.id === 'imported') selectRobot(robot.id);
@@ -873,6 +904,7 @@ async function addLibraryRobot(id) {
 }
 
 function detachRobot(robot) {
+  obstaclesDirty = true;
   if (robot.id === activeRobotId && robot.mode === 'policy' && robot.policy.fallen) running = true;
   if (robot.body) physy.removeCharacter(robot.body);
   if (robot.policyEnvironment) releasePolicyScene(robot.policy, robot.policyEnvironment);
@@ -940,7 +972,7 @@ r1PolicyFile.addEventListener('change', async () => {
   const button = $('openR1Policy');
   button.disabled = true;
   try {
-    const { readR1Checkpoint } = await import('./velocity-policy.js?v=b3bbadd7e326');
+    const { readR1Checkpoint } = await import('./velocity-policy.js?v=71a0bc357238');
     r1Checkpoint = await readR1Checkpoint(await file.arrayBuffer());
     $('r1ModeHint').textContent = 'Animation · RL policy loaded';
     $('robotMessage').textContent = 'R1 checkpoint loaded for this session.';
@@ -1025,7 +1057,7 @@ $('importAsset').addEventListener('click', async () => {
         disposeVisual(humanoid.space);
         throw new Error('All three robot slots are full. Remove a robot in Robots before importing another.');
       }
-      const offset = humanoid ? chooseSpawn(environments[sceneId], previous, true) : null;
+      const offset = humanoid ? chooseSpawn(environments[sceneId], humanoid.capsule, previous) : null;
       clearVisualAsset();
       importedAsset = humanoid?.space ?? asset.scene;
       importedAsset.traverse(node => {
@@ -1095,8 +1127,8 @@ export async function start(selection = 'android') {
   environments.flat = buildFlat();
   $('loadDetail').textContent = 'Loading local physics…';
   const [robots, { PhysY }] = await Promise.all([
-    import('./robot.js?v=a13cbd4cf8df'),
-    import('./physy.js?v=b8bebfaa6faf'),
+    import('./robot.js?v=3def0820989d'),
+    import('./physy.js?v=16a6ef774d58'),
   ]);
   robotModule = robots;
   physy = await PhysY.create();

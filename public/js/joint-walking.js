@@ -1,5 +1,5 @@
-import { getMujoco, PolicySimulation } from './policy.js?v=a31ab97062b5';
-import { readDenseActor } from './velocity-policy.js?v=b3bbadd7e326';
+import { getMujoco, PolicySimulation } from './policy.js?v=74bb2d43e9aa';
+import { readDenseActor } from './velocity-policy.js?v=71a0bc357238';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const wrapAngle = angle => Math.atan2(Math.sin(angle), Math.cos(angle));

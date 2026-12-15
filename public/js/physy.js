@@ -1,9 +1,5 @@
 import loadPhysX from '../vendor/physx/physx-js-webidl.js';
 
-const RADIUS = 0.28;
-const CYLINDER = 0.94;
-const SKIN = 0.027;
-
 export class PhysY {
   static async create() {
     const px = await loadPhysX();
@@ -46,13 +42,13 @@ export class PhysY {
     this.manager = px.CreateControllerManager(this.scene);
   }
 
-  addCharacter(spawn, { radius = RADIUS, height = CYLINDER } = {}) {
+  addCharacter(spawn, { radius, height, contactOffset }) {
     const px = this.px;
     const capsule = new px.PxCapsuleControllerDesc();
     capsule.height = height;
     capsule.radius = radius;
     capsule.stepOffset = 0.14;
-    capsule.contactOffset = SKIN;
+    capsule.contactOffset = contactOffset;
     capsule.material = this.material;
     const controller = this.manager.createController(capsule);
     px.destroy(capsule);

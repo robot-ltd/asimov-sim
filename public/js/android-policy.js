@@ -1,5 +1,5 @@
-import { getMujoco, H1Actor, H1_DECIMATION, PolicySimulation } from './policy.js?v=a31ab97062b5';
-import { loadWeights } from './robot.js?v=a13cbd4cf8df';
+import { getMujoco, H1Actor, H1_DECIMATION, PolicySimulation } from './policy.js?v=74bb2d43e9aa';
+import { loadWeights } from './robot.js?v=3def0820989d';
 
 // Under gravity a motion with length scale L takes sqrt(L) times as long.
 // Torque scales with mass * length. The actor still sees H1 units and timing.

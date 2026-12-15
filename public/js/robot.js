@@ -4,6 +4,7 @@ import { STLLoader } from '../vendor/three/loaders/STLLoader.js';
 const RUN_CYCLE = 0.92;
 const JUMP_CYCLE = 0.71;
 const HIP_HEIGHT = 1.018;
+const CONTACT_OFFSET = 0.027; // Clearance around the robot in both physics engines.
 const TURN_CYCLE_ANGLE = 0.9;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
@@ -103,6 +104,7 @@ function makeClip(name, duration, targets, getAngles) {
 
 export class H1Rig {
   constructor({ document, assets, meshes }) {
+    this.capsule = { radius: 0.28, height: 0.94, contactOffset: CONTACT_OFFSET };
     const stl = new STLLoader();
     const geometries = new Map(assets.map(([name, file]) => [name, stl.parse(meshes.get(file))]));
     this.space = new THREE.Group();
@@ -281,7 +283,7 @@ export class ImportedHumanoidRig {
     this.policyHeading = new THREE.Quaternion().setFromAxisAngle(AXIS_Y, this.headingOffset);
     this.policyPosition = new THREE.Vector3();
     const radius = THREE.MathUtils.clamp(height * 0.16, 0.16, 0.4);
-    this.capsule = { radius, height: Math.max(0.2, height * 0.94 - radius * 2) };
+    this.capsule = { radius, height: Math.max(0.2, height * 0.94 - radius * 2), contactOffset: CONTACT_OFFSET };
     this.space = new THREE.Group();
     this.space.add(scene);
     this.rotation = new THREE.Quaternion();
