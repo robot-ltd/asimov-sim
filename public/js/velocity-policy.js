@@ -1,4 +1,4 @@
-import { getMujoco, PolicySimulation } from './policy.js?v=c11efccc7168';
+import { getMujoco, PolicySimulation } from './policy.js?v=a31ab97062b5';
 
 const R1_CHECKPOINT = 'b0ce756d84957ea9fb4252fead1594445e0b6c9f7b3369db055efe2ddf2fb424';
 const H2_LAYERS = [255, 256, 256, 128, 14];

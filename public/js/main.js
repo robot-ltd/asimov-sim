@@ -30,7 +30,7 @@ const r1PolicyActions = $('r1PolicyActions');
 const r1PolicyFile = $('r1PolicyFile');
 const robotLabel = $('robotLabel');
 const robotLabelToggle = $('toggleRobotLabel');
-const robotLabelName = document.createTextNode('Unitree H1');
+const robotLabelName = document.createTextNode(robotName.textContent);
 robotLabel.replaceChildren(robotLabel.firstElementChild, robotLabelName);
 const STEP = 0.02;
 const IDLE_INPUT = { forward: 0, turn: 0, jump: false };
@@ -38,9 +38,17 @@ const MAX_ANIMATION_SPEED = 1.4;
 const MAX_POLICY_SPEED = 0.9;
 const MAX_ROBOTS = Number($('startupRobots').dataset.limit);
 const spawnOffsets = [[0, 0], [0, -1.25], [1.35, 0], [-1.35, 0], [0, 1.25], [1.35, -1.25], [-1.35, -1.25]];
-const libraryNames = { h1: 'Unitree H1', h2: 'Unitree H2', r1: 'Unitree R1', luna: 'LimX Luna', oli: 'LimX Oli', ergocub: 'IIT ergoCub' };
+const libraryNames = {
+  android: 'Android.AI AP-1', h1: 'Unitree H1', h2: 'Unitree H2', r1: 'Unitree R1',
+  luna: 'LimX Luna', oli: 'LimX Oli', ergocub: 'IIT ergoCub',
+};
+const androidPolicyName = 'Android.AI AW-1';
 const walkingDetails = { luna: 'Model-based walking with balance assistance.', ergocub: 'IIT’s learned gait with simulated balance assistance.' };
-const walkingLimits = { oli: { speed: 0.5, turn: 0.5 }, ergocub: { speed: 0.4, turn: 0.45 } };
+const walkingLimits = {
+  oli: { speed: 0.5, turn: 0.5 }, ergocub: { speed: 0.4, turn: 0.45 },
+  android: { speed: 0.5, turn: 0.85 },
+};
+const policySpeedLimit = id => walkingLimits[id]?.speed ?? MAX_POLICY_SPEED;
 const descriptions = {
   home: 'A furnished single-storey home for testing humanoid locomotion.',
   flat: 'An unobstructed surface for checking gait and balance.',
@@ -156,7 +164,7 @@ function activeRobot() {
 function makeRobot(id, rig, asset) {
   return {
     id, rig, asset, name: libraryNames[id] ?? rig.name, body: null, mode: 'rig', policy: null,
-    policyEnvironment: null, policyError: '', rigSpeed: 1, policySpeed: walkingLimits[id]?.speed ?? MAX_POLICY_SPEED,
+    policyEnvironment: null, policyError: '', rigSpeed: 1, policySpeed: policySpeedLimit(id),
   };
 }
 
@@ -180,8 +188,8 @@ async function loadRobotGlb(id) {
     if (!file) throw new Error('This robot has been removed.');
     return parseGlb(await file.arrayBuffer());
   }
-  const model = id === 'r1' ? 'model.glb?v=c5426d02faba' : 'model.glb';
-  const response = await fetch(`assets/${id}/${model}`);
+  const version = { r1: 'c5426d02faba', android: '8f63b7852454' }[id];
+  const response = await fetch(`assets/${id}/model.glb${version ? '?v=' + version : ''}`);
   if (!response.ok) throw new Error(`Model request returned HTTP ${response.status}.`);
   return parseGlb(await response.arrayBuffer());
 }
@@ -281,6 +289,21 @@ function readInput() {
   };
 }
 
+function policyDescription(id) {
+  if (id === 'android') return `${androidPolicyName} walking policy.`;
+  const source = { h1: 'Unitree', h2: 'NVIDIA', r1: 'SpacemiT', oli: 'LimX Dynamics' }[id];
+  return walkingDetails[id] ?? `${source}’s pretrained walking policy.`;
+}
+
+export function previewController(id) {
+  policyLabel.textContent = walkingDetails[id] ? 'Walking policy' : 'RL policy';
+  $('modeDetail').textContent = id ? `${policyDescription(id)} Jump unavailable.` : 'Choose a robot to start.';
+  const limit = policySpeedLimit(id);
+  $('speed').max = limit;
+  $('speed').value = limit;
+  $('speedValue').value = id ? `${limit.toFixed(1)} m/s` : '—';
+}
+
 function refreshMode() {
   const robot = activeRobot();
   const mode = robot?.mode;
@@ -296,16 +319,14 @@ function refreshMode() {
     return;
   }
   const { id, name, policyError, rigSpeed, policySpeed } = robot;
-  const walkingDetail = walkingDetails[id];
-  policyLabel.textContent = walkingDetail ? 'Walking policy' : 'RL policy';
+  policyLabel.textContent = walkingDetails[id] ? 'Walking policy' : 'RL policy';
   policyButton.disabled = id === 'imported' || busy;
-  const source = { h1: 'Unitree', h2: 'NVIDIA', r1: 'SpacemiT', oli: 'LimX Dynamics' }[id];
-  const policyDetail = `${walkingDetail ?? `${source}’s pretrained walking policy.`} Jump unavailable.`;
-  $('modeDetail').textContent = policyLoading ? `Loading the ${name} policy and MuJoCo…` : policyError || (mode === 'rig'
+  const policyName = id === 'android' ? androidPolicyName : name;
+  $('modeDetail').textContent = policyLoading ? `Loading the ${policyName} policy and MuJoCo…` : policyError || (mode === 'rig'
     ? 'Rigged walk and jump with PhysX collisions.'
-    : policyDetail);
+    : `${policyDescription(id)} Jump unavailable.`);
   $('engine').textContent = mode === 'rig' ? 'PhysY / PhysX' : 'MuJoCo WASM';
-  $('speed').max = mode === 'rig' ? MAX_ANIMATION_SPEED : walkingLimits[id]?.speed ?? MAX_POLICY_SPEED;
+  $('speed').max = mode === 'rig' ? MAX_ANIMATION_SPEED : policySpeedLimit(id);
   $('speed').value = mode === 'rig' ? rigSpeed : policySpeed;
   refreshSpeed();
 }
@@ -478,18 +499,22 @@ function selectScene(value) {
 
 async function createLibraryPolicy({ id, asset }) {
   if (id === 'h1') {
-    const [{ PolicySimulation }, weights] = await Promise.all([import('./policy.js?v=c11efccc7168'), robotModule.loadWeights()]);
+    const [{ PolicySimulation }, weights] = await Promise.all([import('./policy.js?v=a31ab97062b5'), robotModule.loadWeights()]);
     return PolicySimulation.create(asset, weights);
   }
   if (id === 'luna') {
-    const { LunaWalkingSimulation } = await import('./luna-policy.js?v=6b234c4d5e90');
+    const { LunaWalkingSimulation } = await import('./luna-policy.js?v=b616f43b55b8');
     return LunaWalkingSimulation.create();
   }
+  if (id === 'android') {
+    const { createAndroidPolicy } = await import('./android-policy.js?v=17737b3c5179');
+    return createAndroidPolicy();
+  }
   if (id === 'oli' || id === 'ergocub') {
-    const { createJointWalking } = await import('./joint-walking.js?v=e581291de8e6');
+    const { createJointWalking } = await import('./joint-walking.js?v=e32f8d037487');
     return createJointWalking(id);
   }
-  const { VelocityPolicySimulation, loadR1Checkpoint } = await import('./velocity-policy.js?v=ce8a4c6230bd');
+  const { VelocityPolicySimulation, loadR1Checkpoint } = await import('./velocity-policy.js?v=b3bbadd7e326');
   if (id === 'r1' && !r1Checkpoint) {
     try {
       r1Checkpoint = await loadR1Checkpoint();
@@ -805,7 +830,7 @@ $('chooseRobot').addEventListener('click', () => { if (ready) showDialog('robotD
 async function openRobotProfile(id) {
   clearInput();
   try {
-    profilesLoading ??= import('./robot-profile.js?v=c9f65c42482d').then(({ createRobotProfiles }) => createRobotProfiles({
+    profilesLoading ??= import('./robot-profile.js?v=7db64982630c').then(({ createRobotProfiles }) => createRobotProfiles({
       dialog: robotProfileDialog, loadGlb: loadRobotGlb, disposeModel: disposeVisual,
     }));
     const profiles = await profilesLoading;
@@ -915,7 +940,7 @@ r1PolicyFile.addEventListener('change', async () => {
   const button = $('openR1Policy');
   button.disabled = true;
   try {
-    const { readR1Checkpoint } = await import('./velocity-policy.js?v=ce8a4c6230bd');
+    const { readR1Checkpoint } = await import('./velocity-policy.js?v=b3bbadd7e326');
     r1Checkpoint = await readR1Checkpoint(await file.arrayBuffer());
     $('r1ModeHint').textContent = 'Animation · RL policy loaded';
     $('robotMessage').textContent = 'R1 checkpoint loaded for this session.';
@@ -1061,7 +1086,7 @@ export function preparePreview() {
   renderer.render(world, camera);
 }
 
-export async function start(selection = 'h1') {
+export async function start(selection = 'android') {
   const ids = Array.isArray(selection) ? selection : [selection];
   if (!ids.length || ids.length > MAX_ROBOTS || new Set(ids).size !== ids.length ||
       ids.some(id => !Object.hasOwn(libraryNames, id))) {
@@ -1070,7 +1095,7 @@ export async function start(selection = 'h1') {
   environments.flat = buildFlat();
   $('loadDetail').textContent = 'Loading local physics…';
   const [robots, { PhysY }] = await Promise.all([
-    import('./robot.js?v=357c5ef03157'),
+    import('./robot.js?v=ce50abf56ed7'),
     import('./physy.js?v=b8bebfaa6faf'),
   ]);
   robotModule = robots;

@@ -40,6 +40,11 @@ const hardware = {
     extra: ['Sensors', 'Depth camera, lidar and force/torque sensors'],
     links: [['Research hardware specifications', 'https://www.nature.com/articles/s42256-026-01272-2#Fig1']],
   },
+  android: {
+    company: 'ROBOT LTD', model: 'Android.AI AP-1', height: '107 cm', weight: '22.7 kg',
+    dof: '27 including both grippers', extra: ['Walking policy', 'Android.AI AW-1'],
+    links: [['ROBOT LTD', 'https://robot.ltd/']],
+  },
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -228,7 +233,7 @@ function element(tag, value, className) {
 
 function jointGroup(name) {
   if (/hip|knee|ankle|toe/.test(name)) return 'Legs';
-  if (/thumb|index|middle|ring|pinky|pinkie/.test(name)) return 'Hands';
+  if (/thumb|index|middle|ring|pinky|pinkie|gripper/.test(name)) return 'Hands';
   if (/shoulder|elbow|wrist/.test(name)) return 'Arms';
   if (/head|neck|camera/.test(name)) return 'Head';
   return 'Torso and other joints';
@@ -254,9 +259,11 @@ export function createRobotProfiles({ dialog, loadGlb, disposeModel }) {
 
   function showHardware(id, name) {
     const data = hardware[id];
+    const concept = id === 'android';
+    hardwareCard.querySelector('summary').textContent = concept ? 'Simulation specifications' : 'Hardware specifications';
     const fields = data ? [
-      ['Manufacturer', data.company], ['Model', data.model], ['Height', data.height],
-      ['Weight', data.weight], ['Hardware DoF', data.dof], data.extra,
+      [concept ? 'Designer' : 'Manufacturer', data.company], ['Model', data.model], ['Height', data.height],
+      ['Weight', data.weight], [concept ? 'Simulated DoF' : 'Hardware DoF', data.dof], data.extra,
     ] : [['Model', name], ['Hardware specifications', 'Unavailable for this import']];
     specs.replaceChildren(...fields.map(([label, value]) => {
       const item = element('div');

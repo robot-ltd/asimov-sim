@@ -1,0 +1,86 @@
+<mujoco model="Android.AI AP-1">
+  <!-- The torso, arms, neck and grippers form a single rigid mass for walking.
+       Joint frames and inertias adapted from the Unitree H1 (see ../h1/LICENSE).
+       Relative mass 22.7/51.649896. The 215 mm thigh and shin links scale
+       their transverse inertias by (215/200)² from the half-size H1 basis.
+       The shorter, narrower upper assembly uses an estimated 79 mm COM
+       height above the pelvis and 85% of the previous principal inertias.
+       Each shoe uses a 170 × 80 mm contact box, 80 mm below the ankle axis.
+       The estimated foot COM follows 70% of the 45 mm increase in ankle height. -->
+  <compiler angle="radian"/>
+  <default>
+    <joint damping="0.00015539" armature="0.00109874" frictionloss="0.021975"/>
+    <default class="robot">
+      <geom solref="0.014 1" solimp="0.9 0.95 0.0005"/>
+    </default>
+  </default>
+  <worldbody>
+    <body name="pelvis" pos="0 0 0.5971" childclass="robot">
+      <inertial pos="0.0048747 0.000837125 0.079" quat="0.999936 -0.00259707 -0.0109997 -7.79805e-05" mass="13.11768" diaginertia="0.12403276 0.08972591 0.05024088"/>
+      <freejoint/>
+      <geom type="box" pos="0 0 -0.022" size=".065 .10 .055"/>
+      <geom type="capsule" fromto="0 0 .10 0 0 .25" size=".09"/>
+      <geom type="box" pos="-.015 0 .419" size=".080 .11 .054"/>
+      <geom type="capsule" fromto="0 0.148 0.303 .07 0.2 -.125" size=".04"/>
+      <geom type="capsule" fromto="0 -0.148 0.303 .07 -0.2 -.125" size=".04"/>
+      <body name="left_hip_yaw_link" pos="0 0.04375 -0.0871">
+        <inertial pos="-0.024615 5e-05 0.0036" quat="0.69699 0.219193 0.233287 0.641667" mass="0.9862324" diaginertia="0.0003345609 0.0003262005 0.0002078834"/>
+        <joint name="left_hip_yaw_joint" axis="0 0 1" range="-0.43 0.43" actuatorfrcrange="-44 44"/>
+        <body name="left_hip_roll_link" pos="0.019734 0 0">
+          <inertial pos="-0.0029 -0.001595 -4.5e-05" quat="0.0438242 0.70721 -0.0729075 0.701867" mass="0.9809584" diaginertia="0.0002672848 0.0002475744 0.000225783"/>
+          <joint name="left_hip_roll_joint" axis="1 0 0" range="-0.43 0.43" actuatorfrcrange="-44 44"/>
+          <body name="left_hip_pitch_link" pos="0 0.05768 0">
+            <inertial pos="0.00373 -0.01173 -0.04403737" quat="0.979828 0.0513522 -0.0169854 -0.192382" mass="1.824794" diaginertia="0.010532496 0.010430333 0.0005613581"/>
+            <joint name="left_hip_pitch_joint" axis="0 1 0" range="-1.57 1.57" actuatorfrcrange="-44 44"/>
+            <geom type="capsule" fromto="0 0 -.041 0 0 -.179" size=".04"/>
+            <body name="left_knee_link" pos="0 0 -0.215">
+              <inertial pos="-0.00068 -0.00256 -0.07439000" quat="0.626132 -0.034227 -0.0416277 0.777852" mass="0.7563752" diaginertia="0.001590179 0.001563095 0.0002134639"/>
+              <joint name="left_knee_joint" axis="0 1 0" range="-0.26 2.05" actuatorfrcrange="-66 66"/>
+              <geom type="capsule" fromto="0 0 -.016 0 0 -.170" size=".034"/>
+              <body name="left_ankle_pitch_link" pos="0 0 -0.215">
+                <inertial pos="0.024284 0 -0.0543045" quat="0.489385 0.510394 0.510394 0.489385" mass="0.2427995" diaginertia="0.0003977452 0.0003908242 1.647973e-05"/>
+                <joint name="left_ankle_pitch_joint" axis="0 1 0" range="-0.87 0.52" actuatorfrcrange="-8.8 8.8"/>
+                <geom name="left_foot" priority="1" solref="0.010 1" type="box" pos=".025 0 -.067" size=".085 .040 .013"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="right_hip_yaw_link" pos="0 -0.04375 -0.0871">
+        <inertial pos="-0.024615 -5e-05 0.0036" quat="0.641667 0.233287 0.219193 0.69699" mass="0.9862324" diaginertia="0.0003345609 0.0003262005 0.0002078834"/>
+        <joint name="right_hip_yaw_joint" axis="0 0 1" range="-0.43 0.43" actuatorfrcrange="-44 44"/>
+        <body name="right_hip_roll_link" pos="0.019734 0 0">
+          <inertial pos="-0.0029 0.001595 -4.5e-05" quat="-0.0438242 0.70721 0.0729075 0.701867" mass="0.9809584" diaginertia="0.0002672848 0.0002475744 0.000225783"/>
+          <joint name="right_hip_roll_joint" axis="1 0 0" range="-0.43 0.43" actuatorfrcrange="-44 44"/>
+          <body name="right_hip_pitch_link" pos="0 -0.05768 0">
+            <inertial pos="0.00373 0.01173 -0.04403737" quat="0.979828 -0.0513522 -0.0169854 0.192382" mass="1.824794" diaginertia="0.010532496 0.010430333 0.0005613581"/>
+            <joint name="right_hip_pitch_joint" axis="0 1 0" range="-1.57 1.57" actuatorfrcrange="-44 44"/>
+            <geom type="capsule" fromto="0 0 -.041 0 0 -.179" size=".04"/>
+            <body name="right_knee_link" pos="0 0 -0.215">
+              <inertial pos="-0.00068 0.00256 -0.07439000" quat="0.777852 -0.0416277 -0.034227 0.626132" mass="0.7563752" diaginertia="0.001590179 0.001563095 0.0002134639"/>
+              <joint name="right_knee_joint" axis="0 1 0" range="-0.26 2.05" actuatorfrcrange="-66 66"/>
+              <geom type="capsule" fromto="0 0 -.016 0 0 -.170" size=".034"/>
+              <body name="right_ankle_pitch_link" pos="0 0 -0.215">
+                <inertial pos="0.024284 0 -0.0543045" quat="0.489385 0.510394 0.510394 0.489385" mass="0.2427995" diaginertia="0.0003977452 0.0003908242 1.647973e-05"/>
+                <joint name="right_ankle_pitch_joint" axis="0 1 0" range="-0.87 0.52" actuatorfrcrange="-8.8 8.8"/>
+                <geom name="right_foot" priority="1" solref="0.010 1" type="box" pos=".025 0 -.067" size=".085 .040 .013"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor joint="left_hip_yaw_joint"/>
+    <motor joint="left_hip_roll_joint"/>
+    <motor joint="left_hip_pitch_joint"/>
+    <motor joint="left_knee_joint"/>
+    <motor joint="left_ankle_pitch_joint"/>
+    <motor joint="right_hip_yaw_joint"/>
+    <motor joint="right_hip_roll_joint"/>
+    <motor joint="right_hip_pitch_joint"/>
+    <motor joint="right_knee_joint"/>
+    <motor joint="right_ankle_pitch_joint"/>
+  </actuator>
+</mujoco>

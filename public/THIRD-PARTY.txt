@@ -27,6 +27,9 @@ Source: https://github.com/unitreerobotics/unitree_rl_gym/tree/276801e46c5d43356
 Paths: resources/robots/h1 and deploy/pre_train/h1/motion.pt
 The policy.f32 file matches the released H1 TorchScript checkpoint's tensor
 values in Asimov Sim's weight format. tools/export_h1_policy.py reproduces it.
+The Android.AI AW-1 walking policy for Android.AI AP-1 reuses the same H1
+weights. The AP-1 model in assets/android/dynamics.xml adapts the H1 joint
+frames and scales the masses and inertias for walking.
 License: assets/h1/LICENSE
 
 Unitree H1 articulated preview URDF · BSD 3-Clause

@@ -1,0 +1,178 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Android.AI AP-1 and AW-1 walking checks</title>
+<!-- Serve the repository root with python3 -m http.server 8001 --bind 127.0.0.1
+     and open http://127.0.0.1:8001/tools/test_android.html in a browser. -->
+<script type="importmap">{"imports":{"three":"../public/vendor/three/three.module.min.js"}}</script>
+<pre>Testing Android.AI AP-1 with Android.AI AW-1 in MuJoCo…</pre>
+<script type="module">
+import { Box3, Vector3 } from 'three';
+import { GLTFLoader } from '../public/vendor/three/loaders/GLTFLoader.js';
+import { ImportedHumanoidRig } from '../public/js/robot.js';
+import { createAndroidPolicy } from '../public/js/android-policy.js';
+
+const log = document.querySelector('pre');
+function check(ok, description) {
+  log.textContent += '\n' + (ok ? 'PASS ' : 'FAIL ') + description;
+  if (!ok) throw new Error(description);
+}
+
+const [policy, glb] = await Promise.all([
+  createAndroidPolicy(),
+  new GLTFLoader().loadAsync('../public/assets/android/model.glb'),
+]);
+const rig = ImportedHumanoidRig.fromGLB(glb.scene);
+check(rig.name === 'Android.AI AP-1', 'The GLB imports as Android.AI AP-1.');
+const floor = { boxes: [], spawn: [0, 0, 0] };
+policy.load(floor);
+check(rig.joints.size === 27 && policy.joints.every(name => rig.joints.has(name)),
+  'The 27-joint visual rig contains all 10 walking joints.');
+check([...rig.joints.values()].every(({ min, max }) =>
+  Number.isFinite(min) && Number.isFinite(max) && min <= 0 && max >= 0 && min < max),
+  'All profile sliders have a finite range and a neutral pose.');
+const bounds = new Box3().setFromObject(rig.space, true);
+check(Math.abs(bounds.min.y) < 1e-5 && Math.abs(bounds.max.y - 1.07) < 1e-5,
+  'Android.AI AP-1 stands 1.07 m tall with its feet on the floor.');
+check(Math.abs(policy.model.body_mass.reduce((sum, mass) => sum + mass, 0) - 22.7) < .001,
+  'The reduced walking model weighs 22.7 kg.');
+check(Math.abs(rig.joints.get('neck_yaw_joint').node.position.z - .287) < 1e-6,
+  'The waist and neck pivots are 287 mm apart.');
+check(rig.legs.every(({ knee, ankle }) => [knee, ankle].every(({ node }) => {
+  const link = node.name.replace(/_joint$/, '_link');
+  const body = policy.mj.mj_name2id(policy.model, policy.mj.mjtObj.mjOBJ_BODY.value, link);
+  return body > 0 && Math.abs(node.position.z + .215) < 1e-6 &&
+    Math.abs(node.position.z - policy.model.body_pos[3 * body + 2]) < 1e-6;
+})), 'Both the visual rig and MuJoCo use 215 mm thighs and shins.');
+
+// The black outsole is slightly larger than its flat MuJoCo contact box.
+check(rig.legs.every(({ ankle }) => {
+  const shoe = new Box3().setFromObject(ankle.node, true);
+  const span = shoe.getSize(new Vector3());
+  const pivot = ankle.node.getWorldPosition(new Vector3());
+  return Math.abs(pivot.y - shoe.min.y - .080) < 1e-5 &&
+    Math.abs(span.x - .175) < 1e-5 && Math.abs(span.z - .085) < 1e-5;
+}), 'Both 175 × 85 mm shoes have their ankle pivots 80 mm above the sole.');
+
+rig.applyPolicy(policy.data.qpos, policy.joints);
+check(rig.legs.every(({ ankle }) => Math.abs(ankle.node.getWorldPosition(new Vector3()).y - .080) < 1e-6),
+  'Both soles start on the floor in the bent-knee walking pose.');
+
+// Transform all four corners of the contact box into the scene.
+const corners = [-.060, .110].flatMap(x => [-.040, .040].map(y => new Vector3(x, y, -.080)));
+const point = new Vector3();
+const yaw = q => Math.atan2(2 * (q[3] * q[6] + q[4] * q[5]), 1 - 2 * (q[5] ** 2 + q[6] ** 2));
+function run(name, forward, turn, ticks = 500, settle = 50) {
+  const q = policy.data.qpos;
+  const start = policy.data.time;
+  const [x, y] = q;
+  const initialYaw = yaw(q);
+  let heading = initialYaw;
+  const idle = !forward && !turn;
+  let standingX, standingY, standingYaw;
+  let drift = 0, rotation = 0;
+  const peak = [0, 0];
+  const low = [Infinity, Infinity];
+  for (let tick = 0; tick < ticks; tick++) {
+    const sign = name === 'Reversals' && Math.floor(tick / 60) % 2 ? -1 : 1;
+    policy.step({ forward: sign * forward, turn: sign * turn });
+    rig.applyPolicy(q, policy.joints);
+    if (policy.fallen || !q.every(Number.isFinite)) check(false, name + ' fell on tick ' + tick);
+    if (!(Math.abs(policy.data.time - start - (tick + 1) * .02) < 1e-6)) {
+      check(false, name + ' did not advance physics by 20 ms on tick ' + tick);
+    }
+    const delta = yaw(q) - heading;
+    heading += Math.atan2(Math.sin(delta), Math.cos(delta));
+    if (tick < settle) continue;
+    if (idle) {
+      if (tick === settle) [standingX, standingY, standingYaw] = [q[0], q[1], heading];
+      drift = Math.max(drift, Math.hypot(q[0] - standingX, q[1] - standingY));
+      rotation = Math.max(rotation, Math.abs(heading - standingYaw));
+    }
+    rig.legs.forEach(({ ankle }, side) => {
+      ankle.node.updateWorldMatrix(true, false);
+      const height = Math.min(...corners.map(v => point.copy(v).applyMatrix4(ankle.node.matrixWorld).y));
+      peak[side] = Math.max(peak[side], height);
+      low[side] = Math.min(low[side], height);
+    });
+  }
+  const duration = ticks * .02;
+  const dx = q[0] - x, dy = q[1] - y;
+  const along = dx * Math.cos(initialYaw) + dy * Math.sin(initialYaw);
+  const across = dy * Math.cos(initialYaw) - dx * Math.sin(initialYaw);
+  const angle = heading - initialYaw;
+  const tracked = name === 'Reversals' || (forward ? along * Math.sign(forward) > .4 * duration && Math.abs(across) < .35 :
+    Math.hypot(dx, dy) < .2 && (turn ? Math.abs(angle - duration * turn) < .5 : Math.abs(angle) < .2));
+  if (idle) {
+    const gap = Math.max(...peak, ...low.map(Math.abs));
+    check(gap < .005 && drift < .02 && rotation < .05,
+      name + ' · max sole distance ' + (1000 * gap).toFixed(1) + ' mm, ' +
+      (1000 * drift).toFixed(1) + ' mm drift, ' + rotation.toFixed(3) + ' rad rotation');
+  } else {
+    check(peak.every((height, side) => height > .008 && Math.abs(low[side]) < .01),
+      name + ' · both feet lift and land.');
+  }
+  check(q[2] > .4 && tracked,
+    name + ' · ' + dx.toFixed(2) + ' m X, ' + dy.toFixed(2) + ' m Y, ' + angle.toFixed(2) + ' rad yaw');
+}
+
+for (const [name, forward, turn] of [
+  ['Idle', 0, 0], ['Forward', .5, 0], ['Reverse', -.5, 0],
+  ['Left', 0, .85], ['Right', 0, -.85], ['Reversals', .5, .85],
+]) {
+  policy.reset(floor.spawn);
+  run(name, forward, turn);
+}
+
+// Keep the same simulation running. Allow two seconds to settle after release.
+policy.reset(floor.spawn);
+run('Stand', 0, 0, 150, 10);
+run('Walk from stand', .5, 0, 200);
+run('Stop after walking', 0, 0, 250, 100);
+run('Turn from stand', 0, .85, 150);
+run('Stop after turning', 0, 0, 250, 100);
+run('Restart walking', .5, 0, 200);
+run('Reverse into a stop', -.5, 0, 300);
+run('Stop after reversing', 0, 0, 250, 100);
+
+// A full-speed right turn after this sequence used to topple the robot.
+policy.reset(floor.spawn);
+for (const [forward, turn] of [[0, .85], [-.5, -.85], [0, -.85], [0, 0], [.5, 0], [.5, -.85]]) {
+  for (let tick = 0; tick < 80; tick++) policy.step({ forward, turn });
+}
+check(!policy.fallen && policy.data.qpos.every(Number.isFinite) && policy.data.qpos[2] > .4,
+  'Android.AI AP-1 stays upright entering a tight turn after backing up and stopping.');
+// The taller ankle increases the leverage of the ground reaction in a sharp turn.
+for (const direction of [-1, 1]) {
+  policy.reset(floor.spawn);
+  for (let block = 0; block < 24; block++) {
+    const sign = block % 2 ? -1 : 1;
+    for (let tick = 0; tick < 60; tick++) {
+      policy.step({ forward: sign * .5, turn: direction * sign * .85 });
+    }
+  }
+  check(!policy.fallen && policy.data.qpos[2] > .4,
+    'Repeated diagonal reversals starting ' + (direction > 0 ? 'left' : 'right') + ' stay upright.');
+}
+policy.discard(floor);
+policy.vfs.delete();
+
+// Switch from the final simulated pose to animation and check foot placement.
+rig.reset();
+const controller = { position: [0, 0, 0], speed: 1, direction: 1, yaw: 0, turnRate: 0,
+  grounded: true, airTime: 0, verticalSpeed: 0 };
+let maxSlip = 0;
+const previous = [null, null];
+for (let tick = 0; tick < 150; tick++) {
+  controller.position[0] += .02;
+  rig.animate(controller, .02);
+  rig.legs.forEach(({ ankle }, side) => {
+    ankle.node.updateWorldMatrix(true, false);
+    point.set(0, 0, -.080).applyMatrix4(ankle.node.matrixWorld);
+    if (tick > 30 && Math.abs(point.y) < 1e-5) {
+      if (previous[side] !== null) maxSlip = Math.max(maxSlip, Math.abs(point.x - previous[side]));
+      previous[side] = point.x;
+    } else previous[side] = null;
+  });
+}
+check(previous.some(x => x !== null) && maxSlip < .001, 'Animation keeps the supporting foot planted.');
+</script>

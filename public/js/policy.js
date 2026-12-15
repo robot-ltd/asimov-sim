@@ -5,7 +5,7 @@ const OBSERVATIONS = 41;
 const ACTIONS = 10;
 const GATES = 4 * STATE;
 const DT = 0.002;
-const DECIMATION = 10;
+export const H1_DECIMATION = 10;
 const DEFAULT = [0, 0, -0.1, 0.3, -0.2, 0, 0, -0.1, 0.3, -0.2];
 const KP = [150, 150, 150, 200, 40, 150, 150, 150, 200, 40];
 const KD = [2, 2, 2, 4, 2, 2, 2, 2, 4, 2];
@@ -137,38 +137,51 @@ export class PolicySimulation {
 
   step({ forward, turn }) {
     if (this.fallen) return;
-    const q = this.data.qpos;
-    const v = this.data.qvel;
-    const torque = this.data.ctrl;
-    for (let step = 0; step < DECIMATION; step++) {
-      for (let i = 0; i < ACTIONS; i++) torque[i] = KP[i] * (this.target[i] - q[7 + i]) - KD[i] * v[6 + i];
-      this.mj.mj_step(this.model, this.data);
-    }
-    this.counter += DECIMATION;
-    if (!Number.isFinite(q[2]) || q[2] < 0.54) {
+    this.advanceH1(H1_DECIMATION);
+    const height = this.data.qpos[2];
+    if (!Number.isFinite(height) || height < 0.54) {
       this.fallen = true;
       return;
     }
+    this.updateH1Targets(forward, turn);
+  }
 
+  advanceH1(steps, stiffnessScale = 1, dampingScale = 1) {
+    const q = this.data.qpos;
+    const v = this.data.qvel;
+    const torque = this.data.ctrl;
+    for (let step = 0; step < steps; step++) {
+      for (let i = 0; i < ACTIONS; i++) {
+        torque[i] = KP[i] * stiffnessScale * (this.target[i] - q[7 + i]) - KD[i] * dampingScale * v[6 + i];
+      }
+      this.mj.mj_step(this.model, this.data);
+    }
+    this.counter += steps;
+  }
+
+  // The H1 checkpoint expects angular rates and gait phase on its training clock.
+  updateH1Targets(forward, turn, rateScale = 1, lateral = 0, gaitAmplitude = 1) {
+    const q = this.data.qpos;
+    const v = this.data.qvel;
     const observation = this.observation;
     const [w, x, y, z] = q.subarray(3, 7);
-    observation[0] = v[3] * 0.25;
-    observation[1] = v[4] * 0.25;
-    observation[2] = v[5] * 0.25;
+    observation[0] = v[3] * 0.25 * rateScale;
+    observation[1] = v[4] * 0.25 * rateScale;
+    observation[2] = v[5] * 0.25 * rateScale;
     observation[3] = 2 * (-z * x + w * y);
     observation[4] = -2 * (z * y + w * x);
     observation[5] = 1 - 2 * (w * w + z * z);
     observation[6] = 2 * forward;
-    observation[7] = 0;
+    observation[7] = 2 * lateral;
     observation[8] = 0.25 * turn;
     for (let i = 0; i < ACTIONS; i++) {
       observation[9 + i] = q[7 + i] - DEFAULT[i];
-      observation[19 + i] = v[6 + i] * 0.05;
+      observation[19 + i] = v[6 + i] * 0.05 * rateScale;
       observation[29 + i] = this.actor.action[i];
     }
     const phase = 2 * Math.PI * (this.counter * DT % 0.8) / 0.8;
-    observation[39] = Math.sin(phase);
-    observation[40] = Math.cos(phase);
+    observation[39] = gaitAmplitude * Math.sin(phase);
+    observation[40] = gaitAmplitude * Math.cos(phase);
     const action = this.actor.evaluate(observation);
     for (let i = 0; i < ACTIONS; i++) this.target[i] = DEFAULT[i] + 0.25 * action[i];
   }

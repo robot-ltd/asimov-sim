@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#181916">
-  <meta name="description" content="An open-source robotics simulator in your browser. Drive Unitree H1, H2, R1, LimX Luna, LimX Oli, or IIT ergoCub in a furnished home or on a flat test floor.">
+  <meta name="description" content="Drive Android.AI AP-1 by ROBOT LTD, Unitree H1, H2, R1, LimX Luna, LimX Oli or IIT ergoCub in an open-source robotics simulator in your browser.">
   <title>Asimov Sim — Robotics Simulator</title>
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/mark.svg?v=b808d4b5a6ca" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="site.webmanifest">
   <meta name="apple-mobile-web-app-title" content="Asimov Sim">
-  <link rel="stylesheet" href="styles.css?v=6ebf596aa086">
+  <link rel="stylesheet" href="styles.css?v=63e49be541a2">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 </head>
 <body class="sim-standby">
@@ -79,7 +79,8 @@
               <fieldset class="startup-robots" id="startupRobots" data-limit="3" aria-describedby="startupCount">
                 <legend><img src="assets/mark.svg?v=b808d4b5a6ca" alt="" width="24" height="24"> Choose robots</legend>
                 <div class="startup-robot-options">
-                  <label class="startup-robot"><input type="checkbox" name="startupRobot" value="h1" checked><span class="startup-robot-card"><img src="assets/h1/thumbnail.webp" alt="" width="144" height="144">Unitree H1</span></label>
+                  <label class="startup-robot" title="Android.AI AP-1 by ROBOT LTD"><input type="checkbox" name="startupRobot" value="android" checked><span class="startup-robot-card"><img src="assets/android/thumbnail.webp?v=97bbc98a938d" alt="" width="144" height="144">Android.AI AP-1</span></label>
+                  <label class="startup-robot"><input type="checkbox" name="startupRobot" value="h1"><span class="startup-robot-card"><img src="assets/h1/thumbnail.webp" alt="" width="144" height="144">Unitree H1</span></label>
                   <label class="startup-robot"><input type="checkbox" name="startupRobot" value="h2"><span class="startup-robot-card"><img src="assets/h2/thumbnail.webp" alt="" width="144" height="144">Unitree H2</span></label>
                   <label class="startup-robot"><input type="checkbox" name="startupRobot" value="r1"><span class="startup-robot-card"><img src="assets/r1/thumbnail.webp?v=582f26076074" alt="" width="144" height="144">Unitree R1</span></label>
                   <label class="startup-robot"><input type="checkbox" name="startupRobot" value="luna"><span class="startup-robot-card"><img src="assets/luna/thumbnail.webp" alt="" width="144" height="144">LimX Luna</span></label>
@@ -108,7 +109,7 @@
               <button type="button" data-camera="top" aria-label="Floor plan view" title="Floor plan view" aria-pressed="false"><svg><use href="#i-map"/></svg></button>
             </div>
           </div>
-          <div class="robot-label" id="robotLabel" hidden><span class="dot"></span> Unitree H1</div>
+          <div class="robot-label" id="robotLabel" hidden><span class="dot"></span> Android.AI AP-1</div>
           <div class="view-overlay view-bottom">
             <div class="view-robot-actions">
               <button class="button label-toggle" id="toggleRobotLabel" type="button" aria-label="Robot labels" aria-controls="robotLabel" aria-pressed="false" title="Show or hide the robot label"><svg aria-hidden="true"><use href="#i-label"/></svg> Labels</button>
@@ -118,7 +119,7 @@
             <img class="view-watermark" src="assets/as-watermark.svg" alt="" width="48" height="32">
           </div>
           <div class="touch-controls" id="touchControls" role="group" aria-label="Touch controls" hidden>
-            <span class="touch-robot glass" id="touchRobot" role="status">Unitree H1</span>
+            <span class="touch-robot glass" id="touchRobot" role="status">Android.AI AP-1</span>
             <div class="touch-stick" id="touchStick" aria-hidden="true"><span></span></div>
             <div class="touch-actions">
               <button class="touch-action" id="touchSwitch" type="button" disabled><svg aria-hidden="true"><use href="#i-switch"/></svg> Switch robot</button>
@@ -147,7 +148,7 @@
         <div class="robot-card">
           <div class="robot-icon"><svg><use href="#i-robot"/></svg></div>
           <div class="robot-identity">
-            <h2>Unitree H1</h2>
+            <h2>Android.AI AP-1</h2>
             <p>Humanoid</p>
           </div>
           <button class="button robot-menu-trigger" id="chooseRobot" type="button" data-start-gated aria-haspopup="dialog" aria-controls="robotDialog">Robots</button>
@@ -158,7 +159,7 @@
             <button type="button" data-mode="rig" aria-pressed="false"><svg><use href="#i-walk"/></svg> Animation</button>
             <button type="button" data-mode="policy" aria-pressed="true"><svg><use href="#i-policy"/></svg> <span id="policyLabel">RL policy</span></button>
           </div>
-          <p class="mode-detail" id="modeDetail" aria-live="polite">Pretrained walking policy. Jump unavailable.</p>
+          <p class="mode-detail" id="modeDetail" aria-live="polite">Android.AI AW-1 walking policy. Jump unavailable.</p>
           <div class="section-rule"></div>
           <div class="controls-heading"><h3>MOVEMENT</h3><span>Hold to move</span></div>
           <div class="movement" data-start-gated>
@@ -171,8 +172,8 @@
             <button type="button" data-key="Space" class="jump" disabled><svg><use href="#i-up"/></svg> Jump <kbd>SPACE</kbd></button>
           </div>
           <div data-start-gated>
-            <label class="speed-label" for="speed"><span>Walk speed</span><output id="speedValue">0.9 m/s</output></label>
-            <input id="speed" type="range" min="0.2" max="0.9" value="0.9" step="0.1" disabled>
+            <label class="speed-label" for="speed"><span>Walk speed</span><output id="speedValue">0.5 m/s</output></label>
+            <input id="speed" type="range" min="0.2" max="0.5" value="0.5" step="0.1" disabled>
           </div>
         </section>
         <section class="telemetry">
@@ -211,7 +212,7 @@
   <dialog id="infoDialog">
     <div class="dialog-heading"><h2>About Asimov Sim</h2><button class="icon-button close" type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
     <p>Asimov Sim runs locally in your browser using three.js, PhysX WASM, and MuJoCo WASM.</p>
-    <p>Animation mode provides walk and jump controls with PhysX collisions for built-in robots and compatible Open Robots humanoids. The built-in walking controllers use MuJoCo. <a href="blog/robot-models-and-walking-policies/">Compare the six robots and their controllers</a>.</p>
+    <p>Animation mode provides walk and jump controls with PhysX collisions for built-in robots and compatible Open Robots humanoids. The built-in walking controllers use MuJoCo. <a href="blog/robot-models-and-walking-policies/">Compare the original six robots and their controllers</a>.</p>
     <p>Import a self-contained GLB for visuals and embedded clips, or an Asimov scene JSON for box collision geometry. Isaac Sim USD stages require offline conversion. Isaac Lab policies require a matching robot, observation layout and action adapter.</p>
     <p><a href="LICENSE.txt">Project license</a> · <a href="THIRD-PARTY.txt">Third-party licenses and sources</a></p>
   </dialog>
@@ -223,6 +224,11 @@
     </div>
     <p id="robotMessage" role="status"></p>
     <div class="robot-options" role="group" aria-label="Robots">
+      <div class="robot-menu-card android-option">
+        <button type="button" class="robot-option" data-robot="android"><img src="assets/android/thumbnail.webp?v=97bbc98a938d" loading="lazy" alt="" width="144" height="144"><strong>Android.AI AP-1</strong><span>ROBOT LTD<br>Animation · RL policy</span><span class="robot-option-state"></span></button>
+        <button class="button robot-remove" type="button" hidden>Remove</button>
+        <button class="button robot-profile-link" type="button" data-profile="android" aria-haspopup="dialog" aria-controls="robotProfile">Profile</button>
+      </div>
       <div class="robot-menu-card">
         <button type="button" class="robot-option" data-robot="h1"><img src="assets/h1/thumbnail.webp" loading="lazy" alt="" width="144" height="144"><strong>Unitree H1</strong><span>Animation · RL policy</span><span class="robot-option-state"></span></button>
         <button class="button robot-remove" type="button" hidden>Remove</button>
@@ -277,7 +283,7 @@
     <details class="profile-hardware" id="profileHardware" open>
       <summary>Hardware specifications</summary>
       <dl class="profile-specs" id="profileSpecs"></dl>
-      <div class="profile-sources" id="profileSources" aria-label="Hardware sources"></div>
+      <div class="profile-sources" id="profileSources" aria-label="Specification sources"></div>
     </details>
     <div class="profile-workspace">
       <div class="profile-view" id="profileView"><p id="profileStatus" role="status"></p></div>
@@ -314,7 +320,7 @@
     const infoDialog = document.getElementById('infoDialog');
     const startHint = document.getElementById('startHint');
     const startFromHint = document.getElementById('startFromHint');
-    let hintTrigger;
+    let hintTrigger, previewController;
 
     for (const id of ['help', 'license']) {
       document.getElementById(id).addEventListener('click', () => infoDialog.showModal());
@@ -333,13 +339,7 @@
         : count ? `1 of ${robotLimit} selected` : `Select 1 to ${robotLimit} robots`;
       startButton.disabled = startFromHint.disabled = !first;
       robotTitle.textContent = name ?? 'No robot selected';
-      const robot = first?.value;
-      const details = { luna: 'Model-based walking with balance assistance.', ergocub: 'IIT’s learned gait with simulated balance assistance.' };
-      const hasWalkingMode = Object.hasOwn(details, robot);
-      document.getElementById('policyLabel').textContent = hasWalkingMode ? 'Walking policy' : 'RL policy';
-      document.getElementById('modeDetail').textContent = first
-        ? `${details[robot] ?? 'Pretrained walking policy.'} Jump unavailable.`
-        : 'Choose a robot to start.';
+      previewController?.(first?.value);
     }
     startupRobots.addEventListener('change', ({ target }) => {
       if (target.checked) selectedRobots.push(target);
@@ -369,8 +369,10 @@
       startButton.click();
     });
 
-    const preview = import('./js/main.js?v=6e41673df26f').then(simulator => {
+    const preview = import('./js/main.js?v=d3e78b1499a6').then(simulator => {
       simulator.preparePreview();
+      previewController = simulator.previewController;
+      previewController(selectedRobots[0]?.value);
       loading.classList.add('has-preview');
       return { simulator };
     }).catch(error => ({ error }));

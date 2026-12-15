@@ -263,6 +263,10 @@ export class ImportedHumanoidRig {
   constructor(scene, model, legs, joints, baseY, height) {
     const { id, title } = model.userData.open_robots;
     this.name = typeof title === 'string' && title.trim() ? title.trim().slice(0, 64) : 'Imported humanoid';
+    this.isAndroid = id === 'android';
+    if (this.isAndroid) {
+      this.legReach = legs[0].knee.node.position.length() + legs[0].ankle.node.position.length();
+    }
     // ergoCub's near-straight rest legs need more knee bend to clear the floor during a pivot.
     this.turnBend = id === 'ergocub_sn003' ? 0.72 : 0.38;
     this.joints = joints;
@@ -286,7 +290,10 @@ export class ImportedHumanoidRig {
   }
 
   reset() {
+    // The walking policy may only drive the legs. Clear the previous arm swing too.
+    for (const { node, rest } of this.joints.values()) node.quaternion.copy(rest);
     this.phase = 0;
+    this.walkVelocity = 0;
     this.stride = 0;
     this.air = 0;
     this.turnGait.reset();
@@ -309,14 +316,18 @@ export class ImportedHumanoidRig {
     this.space.quaternion.setFromAxisAngle(AXIS_Y, controller.yaw + this.headingOffset);
 
     this.stride = THREE.MathUtils.damp(this.stride, Math.min(1, controller.speed / 0.7), 12, dt);
-    if (controller.speed > 0.02) {
-      this.phase += dt * 2 * Math.PI * (0.55 + 0.67 * controller.speed) * controller.direction;
-    }
     const rising = controller.verticalSpeed > 0 || this.air > 0;
     const jumpBend = controller.grounded || !rising ? 0 : Math.sin(Math.PI * Math.min(1, controller.airTime / JUMP_CYCLE));
     this.air = THREE.MathUtils.damp(this.air, jumpBend, 22, dt);
     const turn = this.turnGait.update(controller, this.stride, dt) * (1 - this.air);
     const walk = this.stride * (1 - this.air) * (1 - turn);
+    if (this.isAndroid) {
+      this.animateAndroid(controller, dt, walk, turn);
+      return;
+    }
+    if (controller.speed > 0.02) {
+      this.phase += dt * 2 * Math.PI * (0.55 + 0.67 * controller.speed) * controller.direction;
+    }
 
     this.legs.forEach(({ yaw, hip, knee, ankle, shoulder }, side) => {
       const phase = this.phase + side * Math.PI;
@@ -332,6 +343,36 @@ export class ImportedHumanoidRig {
       pitch(knee, 0.48 * lift + turnBend + 0.78 * this.air);
       pitch(ankle, 0.17 * swing - 0.23 * lift - turnSwing - 0.5 * turnBend - 0.30 * this.air);
       pitch(shoulder, 0.21 * swing - 0.37 * this.air);
+    });
+  }
+
+  // AP-1 has two equal leg links. Match stance foot travel to the
+  // controller and solve both knees from the ankle targets to keep the soles flat.
+  animateAndroid(controller, dt, walk, turn) {
+    this.walkVelocity = THREE.MathUtils.damp(this.walkVelocity, controller.speed * controller.direction, 14, dt);
+    const cadence = 0.85 + 0.9 * Math.abs(this.walkVelocity);
+    this.phase = (this.phase + dt * cadence) % 1;
+    const t = (this.phase * 2) % 1;
+    const halfStep = this.walkVelocity * (1 - this.air) / (4 * cadence);
+    const stance = halfStep * (1 - 2 * t);
+    const reach = this.legReach;
+    const hipHeight = Math.sqrt((reach - 0.004 * walk) ** 2 - stance ** 2);
+    this.space.position.y += hipHeight - reach;
+    this.legs.forEach((leg, side) => {
+      const swing = Math.floor(this.phase * 2) === side;
+      const step = this.turnGait.foot(side);
+      const yaw = step.yaw * turn;
+      const travel = swing ? halfStep * (4 * t * t * (3 - 2 * t) - 2 * t - 1) : stance;
+      const forward = travel - yaw * (side ? -0.04375 : 0.04375);
+      const lift = swing ? 0.055 * walk * Math.sin(Math.PI * t) ** 2 : 0;
+      const down = hipHeight - lift - 0.042 * step.lift * turn - 0.055 * this.air;
+      const knee = 2 * Math.acos(Math.min(1, Math.hypot(forward, down) / reach));
+      const hip = -Math.atan2(forward, down) - knee / 2;
+      this.pose(leg.yaw, yaw);
+      this.pose(leg.hip, hip);
+      this.pose(leg.knee, knee);
+      this.pose(leg.ankle, -hip - knee);
+      this.pose(leg.shoulder, 1.55 * travel - 0.37 * this.air);
     });
   }
 
