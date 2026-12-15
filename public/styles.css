@@ -1,6 +1,6 @@
 @font-face{font-family:Space Grotesk;src:url("vendor/fonts/space-grotesk.woff2") format("woff2");font-weight:400 700;font-display:swap}
 @font-face{font-family:IBM Plex Mono;src:url("vendor/fonts/ibm-plex-mono.woff2") format("woff2");font-display:swap}
-:root{color-scheme:dark;--bg:#181916;--panel:#20211d;--panel-raised:#272822;--border:#34352d;--muted:#aaa99c;--ink:#f4f1e7;--accent:#f28c68;--green:#b6d092;--mono:"IBM Plex Mono",monospace;--sans:"Space Grotesk",system-ui,sans-serif}
+:root{color-scheme:dark;--bg:#181916;--panel:#20211d;--panel-raised:#272822;--border:#34352d;--muted:#aaa99c;--ink:#f4f1e7;--accent:#f28c68;--green:#b6d092;--thumbnail-bg:#d4d4d0;--mono:"IBM Plex Mono",monospace;--sans:"Space Grotesk",system-ui,sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{min-width:305px;margin:0;background:var(--bg);color:var(--ink);font:1rem/1.4 var(--sans)}
@@ -65,7 +65,8 @@ h1,h2,h3,p{margin:0}
 .startup-robot{position:relative;cursor:pointer}
 .startup-robot input{position:absolute;width:1px;height:1px;opacity:0}
 .startup-robot-card{position:relative;display:grid;grid-template-rows:auto 1fr;place-items:center;height:100%;gap:5px;padding:5px 3px 6px;border:1px solid #49483b;border-radius:6px;background:#282923;font-size:clamp(.7rem,3.45cqw,.8rem);font-weight:600;line-height:1.2}
-.startup-robot-card img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:4px;background:#20211d}
+.startup-robot-card img,.robot-option img{width:100%;object-fit:contain;border-radius:4px;background:var(--thumbnail-bg)}
+.startup-robot-card img{height:auto;aspect-ratio:1}
 .startup-robot:hover .startup-robot-card,.startup-robot input:checked + .startup-robot-card{border-color:var(--accent)}
 .startup-robot input:checked + .startup-robot-card{background:#403027}
 .startup-robot input:checked + .startup-robot-card::after{content:"✓";position:absolute;top:6px;right:6px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#251c16;font-size:.72rem}
@@ -83,7 +84,7 @@ h1,h2,h3,p{margin:0}
   .startup-panel.glass{width:min(100%,284px)}
   .startup-robot-options{--columns:2}
   .startup-robot-card{grid-template:auto/36px minmax(0,1fr);gap:4px;padding:4px;text-align:center}
-  .startup-robot input:checked + .startup-robot-card::after{top:4px;left:4px;right:auto;width:12px;height:12px;font-size:.58rem}
+  .startup-robot input:checked + .startup-robot-card::after{top:2px;left:2px;right:auto;width:12px;height:12px;font-size:.58rem}
   .startup-actions .button{padding-inline:8px;font-size:.78rem}
 }
 .start-button{min-height:44px;background:#fff;color:#181916;border-color:#fff;box-shadow:0 3px 12px #0005}
@@ -150,12 +151,12 @@ footer b{color:var(--accent);padding:0 2px}
 #robotPickerHint{margin:0}
 #robotPickerHint:empty{display:none}
 #robotDialog{max-width:min(656px,calc(100% - 24px))}
-.robot-options{--gap:8px;--columns:4;margin:12px 0}
+.robot-options{--gap:8px;--columns:4;--thumbnail-size:84px;margin:12px 0}
 .robot-menu-card{display:grid;grid-template:1fr auto/repeat(2,minmax(0,1fr));border:1px solid var(--border);border-radius:7px;background:#282923}
 .robot-menu-card:has(.robot-option:hover:not(:disabled)),.robot-menu-card.is-active{border-color:var(--accent)}
 .robot-option{grid-column:1/-1;display:grid;grid-template-rows:auto auto 1fr auto;gap:5px;min-width:0;padding:8px;border:0;border-radius:6px;background:none;text-align:left;overflow-wrap:anywhere}
 .robot-menu-card.is-active .robot-option{opacity:1}
-.robot-option img{width:100%;height:84px;object-fit:contain;border-radius:4px;background:#20211d}
+.robot-option img{height:var(--thumbnail-size)}
 .robot-option strong{font-size:.9rem}
 .robot-option span{font-size:.78rem;color:var(--muted)}
 .robot-option .robot-option-state{font-weight:600;color:var(--ink)}
@@ -333,7 +334,7 @@ dialog p,.file-label{margin:10px 0;color:var(--muted);display:block}
   #robotDialog{padding:12px}
   .robot-options{--columns:3}
   .robot-menu-card.android-option{flex-basis:100%;grid-template:auto auto/minmax(0,1fr) auto;align-items:center}
-  .android-option .robot-option{grid-area:1/1/-1/2;grid-template:auto 1fr auto/minmax(52px,22%) 1fr;column-gap:10px;align-items:center}
+  .android-option .robot-option{grid-area:1/1/-1/2;grid-template:auto 1fr auto/var(--thumbnail-size) 1fr;column-gap:10px;align-items:center}
   .android-option img{grid-row:1/-1}
   .android-option strong{text-wrap:balance}
   .android-option > .button{grid-area:auto/2;min-width:74px;margin:3px 6px}
@@ -341,7 +342,7 @@ dialog p,.file-label{margin:10px 0;color:var(--muted);display:block}
   .android-option:has(.robot-remove[hidden]) .robot-profile-link{grid-area:1/2/-1/3}
 }
 @media(max-width:475px){
-  .robot-option img{height:64px}
+  .robot-options{--thumbnail-size:64px}
   .robot-menu-card{grid-template-columns:minmax(0,1fr)}
   .robot-remove{grid-row:3;grid-column:1}
 }

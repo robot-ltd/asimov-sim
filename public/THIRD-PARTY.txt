@@ -22,13 +22,15 @@ MuJoCo single-threaded WebAssembly v4.1.0 · Apache-2.0
 Source: https://github.com/google-deepmind/mujoco/tree/4.1.0/wasm
 License: vendor/mujoco/LICENSE
 
+Asimov Sim renders the robot thumbnails from the bundled visual models.
+
 Unitree H1 MJCF and STL files and walking policy · BSD 3-Clause
 Source: https://github.com/unitreerobotics/unitree_rl_gym/tree/276801e46c5d433564f24658bac64f254b7d2d4b
 Paths: resources/robots/h1 and deploy/pre_train/h1/motion.pt
 The policy.f32 file matches the released H1 TorchScript checkpoint's tensor
 values in Asimov Sim's weight format. tools/export_h1_policy.py reproduces it.
-The Android.AI AW-1 walking policy for Android.AI AP-1 reuses the same H1
-weights. The AP-1 model in assets/android/dynamics.xml adapts the H1 joint
+The Android PW1 walking policy for Android A1 reuses the same H1
+weights. The A1 model in assets/android/dynamics.xml adapts the H1 joint
 frames and scales the masses and inertias for walking.
 License: assets/h1/LICENSE
 
@@ -39,7 +41,7 @@ License: assets/h1/LICENSE-urdf
 
 Unitree H2 and R1 visual models · BSD 3-Clause
 Source: https://huggingface.co/datasets/codepawl/open-robots-glb/tree/89daf169ecc8ccefdc22c2bb44b78a7e37ae9bc9
-Paths: objects/unitree_h2, objects/unitree_r1, thumbs and licenses
+Paths: objects/unitree_h2, objects/unitree_r1 and licenses
 Asimov Sim removes the R1's visual camera enclosure mesh.
 Licenses: assets/h2/LICENSE-model, assets/r1/LICENSE-model
 
@@ -61,9 +63,9 @@ License and notice: assets/r1/LICENSE-dynamics, assets/r1/NOTICE-dynamics
 The optional R1 walking checkpoint is loaded from the deployment or selected for the browser session. It comes from SpacemiT's model archive.
 Source: https://archive.spacemit.com/spacemit-ai/model_zoo/rl/humanoid_unitree_r1/motion/policy.onnx
 
-LimX Luna visual model and thumbnail · Apache-2.0
+LimX Luna visual model · Apache-2.0
 Source: https://huggingface.co/datasets/codepawl/open-robots-glb/tree/89daf169ecc8ccefdc22c2bb44b78a7e37ae9bc9
-Paths: objects/limx_luna, thumbs/limx_luna.webp, licenses/limx_luna.txt
+Paths: objects/limx_luna and licenses/limx_luna.txt
 License: assets/luna/LICENSE-model
 
 LimX Luna MuJoCo dynamics · Apache-2.0
@@ -72,9 +74,9 @@ Path: HU_L04_description/xml/HU_L04_01.xml
 Asimov Sim uses serial ankle and waist joints, simplified link collisions and the original sole primitives.
 License and notice: assets/luna/LICENSE-dynamics, assets/luna/NOTICE
 
-LimX Oli and IIT ergoCub visual models and thumbnails · Apache-2.0 and BSD 3-Clause
+LimX Oli and IIT ergoCub visual models · Apache-2.0 and BSD 3-Clause
 Source: https://huggingface.co/datasets/codepawl/open-robots-glb/tree/89daf169ecc8ccefdc22c2bb44b78a7e37ae9bc9
-Paths: objects/limx_oli, objects/ergocub_sn003, thumbs and licenses
+Paths: objects/limx_oli, objects/ergocub_sn003 and licenses
 Licenses: assets/oli/LICENSE-model, assets/ergocub/LICENSE-model
 
 LimX Oli MuJoCo dynamics and walking weights · Apache-2.0

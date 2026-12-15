@@ -41,8 +41,8 @@ const hardware = {
     links: [['Research hardware specifications', 'https://www.nature.com/articles/s42256-026-01272-2#Fig1']],
   },
   android: {
-    company: 'ROBOT LTD', model: 'Android.AI AP-1', height: '107 cm', weight: '22.7 kg',
-    dof: '27 including both grippers', extra: ['Walking policy', 'Android.AI AW-1'],
+    company: 'ROBOT LTD', model: 'Android A1', height: '107 cm', weight: '22.7 kg',
+    dof: '27 including both grippers', extra: ['Walking policy', 'Android PW1'],
     links: [['ROBOT LTD', 'https://robot.ltd/']],
   },
 };

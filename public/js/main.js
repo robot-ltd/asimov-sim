@@ -39,10 +39,10 @@ const MAX_POLICY_SPEED = 0.9;
 const MAX_ROBOTS = Number($('startupRobots').dataset.limit);
 const spawnOffsets = [[0, 0], [0, -1.25], [1.35, 0], [-1.35, 0], [0, 1.25], [1.35, -1.25], [-1.35, -1.25]];
 const libraryNames = {
-  android: 'Android.AI AP-1', h1: 'Unitree H1', h2: 'Unitree H2', r1: 'Unitree R1',
+  android: 'Android A1', h1: 'Unitree H1', h2: 'Unitree H2', r1: 'Unitree R1',
   luna: 'LimX Luna', oli: 'LimX Oli', ergocub: 'IIT ergoCub',
 };
-const androidPolicyName = 'Android.AI AW-1';
+const androidPolicyName = 'Android PW1';
 const walkingDetails = { luna: 'Model-based walking with balance assistance.', ergocub: 'IIT’s learned gait with simulated balance assistance.' };
 const walkingLimits = {
   oli: { speed: 0.5, turn: 0.5 }, ergocub: { speed: 0.4, turn: 0.45 },
@@ -188,7 +188,7 @@ async function loadRobotGlb(id) {
     if (!file) throw new Error('This robot has been removed.');
     return parseGlb(await file.arrayBuffer());
   }
-  const version = { r1: 'c5426d02faba', android: '8f63b7852454' }[id];
+  const version = { r1: 'c5426d02faba', android: 'b4cb2d29016f' }[id];
   const response = await fetch(`assets/${id}/model.glb${version ? '?v=' + version : ''}`);
   if (!response.ok) throw new Error(`Model request returned HTTP ${response.status}.`);
   return parseGlb(await response.arrayBuffer());
@@ -507,7 +507,7 @@ async function createLibraryPolicy({ id, asset }) {
     return LunaWalkingSimulation.create();
   }
   if (id === 'android') {
-    const { createAndroidPolicy } = await import('./android-policy.js?v=17737b3c5179');
+    const { createAndroidPolicy } = await import('./android-policy.js?v=042709688f60');
     return createAndroidPolicy();
   }
   if (id === 'oli' || id === 'ergocub') {
@@ -830,7 +830,7 @@ $('chooseRobot').addEventListener('click', () => { if (ready) showDialog('robotD
 async function openRobotProfile(id) {
   clearInput();
   try {
-    profilesLoading ??= import('./robot-profile.js?v=7db64982630c').then(({ createRobotProfiles }) => createRobotProfiles({
+    profilesLoading ??= import('./robot-profile.js?v=859157a476f6').then(({ createRobotProfiles }) => createRobotProfiles({
       dialog: robotProfileDialog, loadGlb: loadRobotGlb, disposeModel: disposeVisual,
     }));
     const profiles = await profilesLoading;
@@ -1095,7 +1095,7 @@ export async function start(selection = 'android') {
   environments.flat = buildFlat();
   $('loadDetail').textContent = 'Loading local physics…';
   const [robots, { PhysY }] = await Promise.all([
-    import('./robot.js?v=ce50abf56ed7'),
+    import('./robot.js?v=a13cbd4cf8df'),
     import('./physy.js?v=b8bebfaa6faf'),
   ]);
   robotModule = robots;

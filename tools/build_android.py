@@ -1,4 +1,4 @@
-"""Build ROBOT LTD's Android.AI AP-1 visual rig from parametric parts (Python + NumPy).
+"""Build ROBOT LTD's Android A1 visual rig from parametric parts (Python + NumPy).
 
 All dimensions here are millimetres in pelvis coordinates, X forward, Z up.
 The GLB uses metres and a Y-up root. Joint ranges are radians.
@@ -33,7 +33,7 @@ class Link:
                 type='revolute', axis=axis, lower=limits[0], upper=limits[1]))
         else:
             self.node['extras'] = dict(open_robots=dict(
-                kind='humanoid', title='Android.AI AP-1', id='android', manufacturer='ROBOT LTD'))
+                kind='humanoid', title='Android A1', id='android', manufacturer='ROBOT LTD'))
             self.node['rotation'] = [-sqrt(.5), 0, 0, sqrt(.5)]
 
     def skin(self, colour, pos, rings, axis=Z, power=2, segments=24):
@@ -288,7 +288,7 @@ def build_robot():
 def save(root):
     """Batch each link by surface finish and embed all data in a single GLB."""
     data = bytearray()
-    scene = dict(asset=dict(version='2.0', generator='ROBOT LTD / Android.AI AP-1'), scene=0,
+    scene = dict(asset=dict(version='2.0', generator='ROBOT LTD / Android A1'), scene=0,
                  scenes=[dict(nodes=[0])], nodes=[], meshes=[], bufferViews=[], accessors=[],
                  materials=[dict(name=name, pbrMetallicRoughness=dict(metallicFactor=metal,
                                                                       roughnessFactor=rough))

@@ -1,4 +1,4 @@
-<mujoco model="Android.AI AP-1">
+<mujoco model="Android A1">
   <!-- The torso, arms, neck and grippers form a single rigid mass for walking.
        Joint frames and inertias adapted from the Unitree H1 (see ../h1/LICENSE).
        Relative mass 22.7/51.649896. The 215 mm thigh and shin links scale

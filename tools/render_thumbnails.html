@@ -1,0 +1,119 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="../public/assets/favicon-32.png">
+<title>Asimov Sim robot thumbnails</title>
+<!-- Serve the repository root locally. Save each render in public/assets/<id>/thumbnail.webp
+     and the six-robot guide cover in public/blog/humanoid-lineup.webp. -->
+<style>
+  body { background:#181916; color:#f4f1e7; font:16px system-ui; margin:24px }
+  main { display:flex; flex-wrap:wrap; gap:12px }
+  a { text-align:center; color:inherit }
+  img { display:block; width:180px; background:#d4d4d0; margin-bottom:8px; border-radius:6px }
+</style>
+<script type="importmap">{"imports":{"three":"../public/vendor/three/three.module.min.js"}}</script>
+<main></main>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from '../public/vendor/three/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../public/vendor/meshoptimizer/meshopt_decoder.module.js';
+import { H1Rig, ImportedHumanoidRig, loadRobotAsset } from '../public/js/robot.js';
+
+const size = 320;
+const coverage = 0.84;
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const scene = new THREE.Scene();
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(size * 3, size * 3);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10);
+const stage = new THREE.Group();
+// The simulator rigs all face +X. Frame the tilted silhouette in camera space.
+stage.rotation.set(THREE.MathUtils.degToRad(9), THREE.MathUtils.degToRad(-65), 0);
+scene.add(stage, new THREE.HemisphereLight(0xf8fbff, 0x858582, 1.7));
+function light(color, strength, x, y, z) {
+  const lamp = new THREE.DirectionalLight(color, strength);
+  lamp.position.set(x, y, z);
+  scene.add(lamp);
+  return lamp;
+}
+const key = light(0xfffaf2, 3.8, -3, 5, 4);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.normalBias = 0.002;
+key.shadow.bias = -0.00004;
+key.shadow.radius = 4;
+Object.assign(key.shadow.camera, { left: -1, right: 1, bottom: -1, top: 1, near: 4, far: 9 });
+key.shadow.camera.updateProjectionMatrix();
+scene.add(key.target);
+light(0xd2e1ff, 1.4, 4, 1, 1);
+light(0xf5faff, 3.5, 2, 3, -3);
+
+const canvas = document.createElement('canvas');
+canvas.width = canvas.height = size;
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingQuality = 'high';
+
+function download(source, name) {
+  const image = new Image();
+  image.src = source.toDataURL('image/webp', 0.92);
+  const link = document.createElement('a');
+  link.href = image.src;
+  link.download = name + '.webp';
+  link.append(image, name);
+  document.querySelector('main').append(link);
+}
+
+async function render(id) {
+  const rig = id === 'h1' ? new H1Rig(await loadRobotAsset())
+    : ImportedHumanoidRig.fromGLB((await loader.loadAsync(`../public/assets/${id}/model.glb`)).scene);
+  rig.animate({ position: [0, 0, 0], yaw: 0, speed: 0, grounded: true, verticalSpeed: 0, airTime: 0, direction: 1 }, 0);
+  rig.space.traverse(node => {
+    if (node.isMesh) node.castShadow = node.receiveShadow = true;
+  });
+  stage.add(rig.space);
+  const bounds = new THREE.Box3().setFromObject(stage, true);
+  const center = bounds.getCenter(new THREE.Vector3());
+  key.target.position.copy(center);
+  key.position.set(-3, 5, 4).add(center);
+  camera.position.set(center.x, center.y, 4);
+  camera.zoom = 2 * coverage / (bounds.max.y - bounds.min.y);
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+
+  // A soft contact shadow occupies the same baseline in every tile.
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(size / 2, size * (0.48 + coverage / 2));
+  ctx.scale(size * 0.23, size * 0.046);
+  const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  shadow.addColorStop(0, '#18191650');
+  shadow.addColorStop(0.48, '#18191620');
+  shadow.addColorStop(1, '#18191600');
+  ctx.fillStyle = shadow;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+  ctx.drawImage(renderer.domElement, 0, 0, canvas.width, canvas.height);
+  download(canvas, id);
+  stage.remove(rig.space);
+  rig.space.traverse(node => {
+    if (!node.isMesh) return;
+    node.geometry.dispose();
+    node.material.dispose();
+  });
+}
+
+await render('android');
+const guide = ['h1', 'h2', 'r1', 'luna', 'oli', 'ergocub'];
+const lineup = document.createElement('canvas');
+lineup.width = size * 3;
+lineup.height = (size + 12) * 2;
+const cover = lineup.getContext('2d');
+for (const [index, id] of guide.entries()) {
+  await render(id);
+  cover.drawImage(canvas, index % 3 * size, Math.floor(index / 3) * (size + 12) + 6);
+}
+download(lineup, 'humanoid-lineup');
+renderer.dispose();
+</script>

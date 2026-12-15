@@ -1,5 +1,5 @@
 import { getMujoco, H1Actor, H1_DECIMATION, PolicySimulation } from './policy.js?v=a31ab97062b5';
-import { loadWeights } from './robot.js?v=ce50abf56ed7';
+import { loadWeights } from './robot.js?v=a13cbd4cf8df';
 
 // Under gravity a motion with length scale L takes sqrt(L) times as long.
 // Torque scales with mass * length. The actor still sees H1 units and timing.
@@ -15,9 +15,9 @@ const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
 
 export async function createAndroidPolicy() {
   const [mj, weights, response] = await Promise.all([
-    getMujoco(), loadWeights(), fetch(new URL('../assets/android/dynamics.xml?v=24b21f1083c3', import.meta.url)),
+    getMujoco(), loadWeights(), fetch(new URL('../assets/android/dynamics.xml?v=a07d6974ca59', import.meta.url)),
   ]);
-  if (!response.ok) throw new Error(`Android.AI AP-1 dynamics request returned HTTP ${response.status}.`);
+  if (!response.ok) throw new Error(`Android A1 dynamics request returned HTTP ${response.status}.`);
   return new AndroidWalking(mj, await response.text(), new H1Actor(weights));
 }
 

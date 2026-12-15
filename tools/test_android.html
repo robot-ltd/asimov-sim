@@ -1,10 +1,10 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Android.AI AP-1 and AW-1 walking checks</title>
+<title>Android A1 and Android PW1 walking checks</title>
 <!-- Serve the repository root with python3 -m http.server 8001 --bind 127.0.0.1
      and open http://127.0.0.1:8001/tools/test_android.html in a browser. -->
 <script type="importmap">{"imports":{"three":"../public/vendor/three/three.module.min.js"}}</script>
-<pre>Testing Android.AI AP-1 with Android.AI AW-1 in MuJoCo…</pre>
+<pre>Testing Android A1 with Android PW1 in MuJoCo…</pre>
 <script type="module">
 import { Box3, Vector3 } from 'three';
 import { GLTFLoader } from '../public/vendor/three/loaders/GLTFLoader.js';
@@ -22,7 +22,7 @@ const [policy, glb] = await Promise.all([
   new GLTFLoader().loadAsync('../public/assets/android/model.glb'),
 ]);
 const rig = ImportedHumanoidRig.fromGLB(glb.scene);
-check(rig.name === 'Android.AI AP-1', 'The GLB imports as Android.AI AP-1.');
+check(rig.name === 'Android A1', 'The GLB imports as Android A1.');
 const floor = { boxes: [], spawn: [0, 0, 0] };
 policy.load(floor);
 check(rig.joints.size === 27 && policy.joints.every(name => rig.joints.has(name)),
@@ -32,7 +32,7 @@ check([...rig.joints.values()].every(({ min, max }) =>
   'All profile sliders have a finite range and a neutral pose.');
 const bounds = new Box3().setFromObject(rig.space, true);
 check(Math.abs(bounds.min.y) < 1e-5 && Math.abs(bounds.max.y - 1.07) < 1e-5,
-  'Android.AI AP-1 stands 1.07 m tall with its feet on the floor.');
+  'Android A1 stands 1.07 m tall with its feet on the floor.');
 check(Math.abs(policy.model.body_mass.reduce((sum, mass) => sum + mass, 0) - 22.7) < .001,
   'The reduced walking model weighs 22.7 kg.');
 check(Math.abs(rig.joints.get('neck_yaw_joint').node.position.z - .287) < 1e-6,
@@ -140,7 +140,7 @@ for (const [forward, turn] of [[0, .85], [-.5, -.85], [0, -.85], [0, 0], [.5, 0]
   for (let tick = 0; tick < 80; tick++) policy.step({ forward, turn });
 }
 check(!policy.fallen && policy.data.qpos.every(Number.isFinite) && policy.data.qpos[2] > .4,
-  'Android.AI AP-1 stays upright entering a tight turn after backing up and stopping.');
+  'Android A1 stays upright entering a tight turn after backing up and stopping.');
 // The taller ankle increases the leverage of the ground reaction in a sharp turn.
 for (const direction of [-1, 1]) {
   policy.reset(floor.spawn);

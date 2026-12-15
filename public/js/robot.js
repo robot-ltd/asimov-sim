@@ -346,7 +346,7 @@ export class ImportedHumanoidRig {
     });
   }
 
-  // AP-1 has two equal leg links. Match stance foot travel to the
+  // Android A1 has two equal leg links. Match stance foot travel to the
   // controller and solve both knees from the ankle targets to keep the soles flat.
   animateAndroid(controller, dt, walk, turn) {
     this.walkVelocity = THREE.MathUtils.damp(this.walkVelocity, controller.speed * controller.direction, 14, dt);
