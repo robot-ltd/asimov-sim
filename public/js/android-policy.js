@@ -9,13 +9,14 @@ const TIME_SCALE = Math.sqrt(LENGTH_SCALE);
 const TORQUE_SCALE = 22.7 / 51.649896 * LENGTH_SCALE;
 const STEP = 0.02;
 const SUBSTEPS = Math.round(H1_DECIMATION / TIME_SCALE);
-const SETTLE_TICKS = 15;
+const SETTLE_TICKS = 20;
 const FADE_TICKS = 28;
+const MAX_ROLL_CORRECTION = 0.09; // Radians per hip.
 const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
 
 export async function createAndroidPolicy() {
   const [mj, weights, response] = await Promise.all([
-    getMujoco(), loadWeights(), fetch(new URL('../assets/android/dynamics.xml?v=a07d6974ca59', import.meta.url)),
+    getMujoco(), loadWeights(), fetch(new URL('../assets/android/dynamics.xml?v=4973265531de', import.meta.url)),
   ]);
   if (!response.ok) throw new Error(`Android A1 dynamics request returned HTTP ${response.status}.`);
   return new AndroidWalking(mj, await response.text(), new H1Actor(weights));
@@ -27,6 +28,8 @@ class AndroidWalking extends PolicySimulation {
     this.timestep = STEP / SUBSTEPS;
     this.joints = ['left', 'right'].flatMap(side =>
       ['hip_yaw', 'hip_roll', 'hip_pitch', 'knee', 'ankle_pitch'].map(joint => `${side}_${joint}_joint`));
+    this.leftRoll = this.joints.indexOf('left_hip_roll_joint');
+    this.rightRoll = this.joints.indexOf('right_hip_roll_joint');
   }
 
   matchesModel(model) {
@@ -60,8 +63,9 @@ class AndroidWalking extends PolicySimulation {
     this.turn += clamp(input.turn - this.turn, 3.5 * STEP);
     // Shorten the stride in tight turns and ramp reversals across a full step.
     const targetSpeed = input.forward * (1 - 0.6 * Math.abs(this.turn));
-    // Ramp into each stride gently, but brake promptly when walking input ends.
-    const acceleration = targetSpeed === 0 ? 1.8 : 1.2;
+    // At full speed, allow 0.2 s for braking and 0.4 s for the last footfall
+    // before fading the gait, about one complete A1 stride in total.
+    const acceleration = targetSpeed === 0 ? 2.5 : 1.2;
     this.speed += clamp(targetSpeed - this.speed, acceleration * STEP);
     const { speed: forward, turn } = this;
     const q = this.data.qpos;
@@ -105,7 +109,15 @@ class AndroidWalking extends PolicySimulation {
       this.fallen = !Number.isFinite(q[2]) || q[2] < this.fallHeight || 1 - 2 * (q[4] ** 2 + q[5] ** 2) < 0.5;
       if (this.fallen) return;
       if (this.counter % H1_DECIMATION === 0) {
-        this.updateH1Targets(speed / TIME_SCALE, rate * TIME_SCALE, TIME_SCALE, side / TIME_SCALE, 1 - standing);
+        const gait = 1 - standing;
+        this.updateH1Targets(speed / TIME_SCALE, rate * TIME_SCALE, TIME_SCALE, side / TIME_SCALE, gait);
+        // Counter the H1 actor's inward leg roll on the A1. The difference
+        // cancels shared lean in a turn. Fade with the gait to avoid pushing
+        // the feet apart once planted. The free base takes the first 7 qpos.
+        const inward = q[7 + this.rightRoll] - q[7 + this.leftRoll];
+        const correction = gait * Math.max(0, Math.min(inward, MAX_ROLL_CORRECTION));
+        this.target[this.leftRoll] += correction;
+        this.target[this.rightRoll] -= correction;
       }
     }
   }

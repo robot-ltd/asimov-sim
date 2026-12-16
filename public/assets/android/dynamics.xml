@@ -8,6 +8,8 @@
        Each shoe uses a 170 × 80 mm contact box, 80 mm below the ankle axis.
        The estimated foot COM follows 70% of the 45 mm increase in ankle height. -->
   <compiler angle="radian"/>
+  <!-- Resolve residual tangential slip so loaded soles stay planted at rest. -->
+  <option noslip_iterations="5"/>
   <default>
     <joint damping="0.00015539" armature="0.00109874" frictionloss="0.021975"/>
     <default class="robot">
@@ -40,7 +42,7 @@
               <body name="left_ankle_pitch_link" pos="0 0 -0.215">
                 <inertial pos="0.024284 0 -0.0543045" quat="0.489385 0.510394 0.510394 0.489385" mass="0.2427995" diaginertia="0.0003977452 0.0003908242 1.647973e-05"/>
                 <joint name="left_ankle_pitch_joint" axis="0 1 0" range="-0.87 0.52" actuatorfrcrange="-8.8 8.8"/>
-                <geom name="left_foot" priority="1" solref="0.010 1" type="box" pos=".025 0 -.067" size=".085 .040 .013"/>
+                <geom name="left_foot" condim="4" friction="1 .03 .0001" priority="1" solref="0.010 1" type="box" pos=".025 0 -.067" size=".085 .040 .013"/>
               </body>
             </body>
           </body>
@@ -63,7 +65,7 @@
               <body name="right_ankle_pitch_link" pos="0 0 -0.215">
                 <inertial pos="0.024284 0 -0.0543045" quat="0.489385 0.510394 0.510394 0.489385" mass="0.2427995" diaginertia="0.0003977452 0.0003908242 1.647973e-05"/>
                 <joint name="right_ankle_pitch_joint" axis="0 1 0" range="-0.87 0.52" actuatorfrcrange="-8.8 8.8"/>
-                <geom name="right_foot" priority="1" solref="0.010 1" type="box" pos=".025 0 -.067" size=".085 .040 .013"/>
+                <geom name="right_foot" condim="4" friction="1 .03 .0001" priority="1" solref="0.010 1" type="box" pos=".025 0 -.067" size=".085 .040 .013"/>
               </body>
             </body>
           </body>

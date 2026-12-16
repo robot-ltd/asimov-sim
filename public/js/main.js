@@ -538,7 +538,7 @@ async function createLibraryPolicy({ id, asset }) {
     return LunaWalkingSimulation.create();
   }
   if (id === 'android') {
-    const { createAndroidPolicy } = await import('./android-policy.js?v=a4d2d00cca9c');
+    const { createAndroidPolicy } = await import('./android-policy.js?v=c1f6a566e540');
     return createAndroidPolicy();
   }
   if (id === 'oli' || id === 'ergocub') {

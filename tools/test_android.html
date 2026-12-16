@@ -73,6 +73,9 @@ function run(name, forward, turn, ticks = 500, settle = 50) {
   let drift = 0, rotation = 0;
   const peak = [0, 0];
   const low = [Infinity, Infinity];
+  const soles = [new Vector3(), new Vector3()];
+  const planted = [];
+  let minSpacing = Infinity, maxSlip = 0;
   for (let tick = 0; tick < ticks; tick++) {
     const sign = name === 'Reversals' && Math.floor(tick / 60) % 2 ? -1 : 1;
     policy.step({ forward: sign * forward, turn: sign * turn });
@@ -94,7 +97,16 @@ function run(name, forward, turn, ticks = 500, settle = 50) {
       const height = Math.min(...corners.map(v => point.copy(v).applyMatrix4(ankle.node.matrixWorld).y));
       peak[side] = Math.max(peak[side], height);
       low[side] = Math.min(low[side], height);
+      const sole = soles[side].set(.025, 0, -.080).applyMatrix4(ankle.node.matrixWorld);
+      if (idle) {
+        if (tick === settle) planted[side] = sole.clone();
+        maxSlip = Math.max(maxSlip, Math.hypot(sole.x - planted[side].x, sole.z - planted[side].z));
+      }
     });
+    // Project onto the robot's left axis so stride length cannot hide a narrow step.
+    const [left, right] = soles;
+    const spacing = (right.x - left.x) * Math.sin(heading) + (right.z - left.z) * Math.cos(heading);
+    minSpacing = Math.min(minSpacing, spacing);
   }
   const duration = ticks * .02;
   const dx = q[0] - x, dy = q[1] - y;
@@ -108,9 +120,12 @@ function run(name, forward, turn, ticks = 500, settle = 50) {
     check(gap < .005 && drift < .02 && rotation < .05,
       name + ' · max sole distance ' + (1000 * gap).toFixed(1) + ' mm, ' +
       (1000 * drift).toFixed(1) + ' mm drift, ' + rotation.toFixed(3) + ' rad rotation');
+    check(maxSlip < .003, name + ' · max planted foot slip ' + (1000 * maxSlip).toFixed(1) + ' mm');
   } else {
     check(peak.every((height, side) => height > .008 && Math.abs(low[side]) < .01),
       name + ' · both feet lift and land.');
+    if (!turn) check(minSpacing > .12,
+      name + ' · minimum lateral sole spacing ' + (1000 * minSpacing).toFixed(1) + ' mm');
   }
   check(q[2] > .4 && tracked,
     name + ' · ' + dx.toFixed(2) + ' m X, ' + dy.toFixed(2) + ' m Y, ' + angle.toFixed(2) + ' rad yaw');
