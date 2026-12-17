@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Residential Lab lighting</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"../public/vendor/three/three.module.min.js"}}</script>
+<h1>Residential Lab ambient occlusion</h1>
+<p>Run after changing the room geometry. Save the result in <code>public/assets/interior/</code>.</p>
+<button id="bake">Bake lighting</button>
+<a id="save" download="occlusion.webp" hidden>Save occlusion.webp</a>
+<p id="status" role="status"></p>
+<script type="module">
+  import { buildHome } from '../public/js/environment.js';
+  import { atlasSize } from '../public/js/room-atlas.js';
+  import { bakeAO } from './bake-ao.js';
+
+  const bake = document.getElementById('bake');
+  const save = document.getElementById('save');
+  const status = document.getElementById('status');
+  bake.onclick = async () => {
+    bake.disabled = true;
+    status.textContent = 'Baking ambient occlusion…';
+    try {
+      const start = performance.now();
+      const room = buildHome().visual;
+      const canvas = await bakeAO(room, atlasSize, atlasSize);
+      canvas.style.maxWidth = '100%';
+      const url = canvas.toDataURL('image/webp', 0.95);
+      if (!url.startsWith('data:image/webp')) throw new Error('Use a browser with WebP export, such as Chrome.');
+      save.href = url;
+      save.hidden = false;
+      status.textContent = 'Ready in ' + ((performance.now() - start) / 1000).toFixed(1) + ' seconds.';
+      document.body.append(canvas);
+    } catch (error) {
+      status.textContent = error.message;
+      bake.disabled = false;
+      throw error;
+    }
+  };
+</script>
+</html>

@@ -4,6 +4,17 @@ three.js r180 · MIT
 Source: https://github.com/mrdoob/three.js/tree/r180
 License: vendor/three/LICENSE
 
+Residential Lab and Test Floor lighting and surface maps · CC0 1.0
+Source: Poly Haven · https://polyhaven.com/license
+Local copies in assets/interior, with some maps resized, colour adjusted or
+converted to WebP. The occlusion texture was baked from Asimov Sim's room.
+daylight.hdr · https://polyhaven.com/a/brown_photostudio_02
+woodland.webp · https://polyhaven.com/a/forest_slope
+oak.webp, oak-normal.webp, oak-roughness.webp · https://polyhaven.com/a/wood_floor
+walnut.webp · https://polyhaven.com/a/wood_table_001
+plaster.webp · https://polyhaven.com/a/white_plaster_02
+concrete.webp · https://polyhaven.com/a/concrete_floor_02
+
 meshoptimizer decoder v0.22 · MIT
 Source: https://github.com/zeux/meshoptimizer/tree/v0.22
 Browser decoder distributed with three.js r180.

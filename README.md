@@ -28,6 +28,12 @@ To regenerate the thumbnails, serve the repository root with `python3 -m http.se
 
 The existing files are the deployable build. The browser uses local vendored dependencies with no runtime CDN calls, API keys, npm, Node.js, or server application. It uses single-threaded WASM and does not require cross-origin isolation headers. Opening `index.html` directly from the file system bypasses the HTTP serving required by browser modules and asset fetching.
 
+### Rendering
+
+The simulator loads the lighting and surface maps from `public/assets/interior/`. The moving robots cast real-time shadows. Residential Lab also uses a precomputed ambient occlusion map for the furniture and architecture. The visible furniture and the simulation's collision boxes are separate.
+
+After changing the room geometry, serve the repository root with the thumbnail command above. Open the [lighting tool](http://127.0.0.1:8001/tools/bake_room.html) in Chrome, select **Bake lighting**, then save **occlusion.webp** in `public/assets/interior/`. Refresh the map's version in `js/environment.js`, then the script versions in `js/main.js` and `index.html`. Running the simulator uses the included map.
+
 ## Choose and drive a robot
 
 - The viewport previews Residential Lab with **Android A1** selected by default. Select up to three robot thumbnails, then select **Start Asimov Sim** to load their walking policies. The first selected robot is the one you control.

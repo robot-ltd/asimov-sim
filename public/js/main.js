@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { setupLighting } from './lighting.js';
 import { OrbitControls } from '../vendor/three/controls/OrbitControls.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
-import { buildFlat, buildHome, buildImported } from './environment.js';
+import { buildFlat, buildHome, buildImported } from './environment.js?v=ccaeca8bf911';
 
 const $ = id => document.getElementById(id);
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
@@ -64,7 +65,7 @@ const joystick = { pointer: null, forward: 0, turn: 0 };
 
 let renderer, camera, controls, world, physy, robotModule;
 let environments, importedAsset, importedMixer, r1Checkpoint;
-let profilesLoading;
+let profilesLoading, lighting;
 let activeRobotId;
 let obstaclesDirty = true;
 let sceneId = 'home';
@@ -85,49 +86,21 @@ const project = new THREE.Vector3();
 
 function setupRendering() {
   renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(1.65, devicePixelRatio));
+  const mobile = matchMedia('(pointer: coarse)').matches;
+  const maxRatio = Math.min(mobile ? 1.3 : 1.65, devicePixelRatio);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.16;
+  renderer.toneMappingExposure = 0.98;
   $('view').append(renderer.domElement);
 
   world = new THREE.Scene();
-  world.background = new THREE.Color(0x30352b);
-  world.fog = new THREE.Fog(0x30352b, 18, 60);
-  world.add(new THREE.HemisphereLight(0xfff2d8, 0x726e59, 2.01));
-  const sun = new THREE.DirectionalLight(0xffdbab, 3.1);
-  sun.position.set(-5.4, 11, 6.2);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = sun.shadow.camera.bottom = -10;
-  sun.shadow.camera.right = sun.shadow.camera.top = 10;
-  sun.shadow.camera.far = 30;
-  sun.shadow.normalBias = 0.025;
-  sun.shadow.bias = -0.00012;
-  world.add(sun);
-  const fill = new THREE.DirectionalLight(0xd3e2df, 0.84);
-  fill.position.set(7, 5, -5);
-  world.add(fill);
-
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(250, 250),
-    new THREE.MeshStandardMaterial({ color: 0x525c4e, roughness: 1 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.316;
-  ground.name = 'ground';
-  ground.receiveShadow = true;
-  world.add(ground);
-  const grid = new THREE.GridHelper(120, 120, 0xada486, 0x9b9e81);
-  grid.position.y = -0.312;
-  grid.name = 'ground-grid';
-  grid.material.transparent = true;
-  grid.material.opacity = 0.18;
-  world.add(grid);
+  lighting = setupLighting(world, mobile, MAX_ROBOTS, () => {
+    if (!ready) renderer.render(world, camera);
+  });
   // An unobtrusive reference ring marks the spawn in each built-in scene.
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.37, 0.385, 48),
-    new THREE.MeshBasicMaterial({ color: 0xec9471, transparent: true, opacity: 0.72, side: THREE.DoubleSide }));
+    new THREE.MeshBasicMaterial({ color: 0xec9471, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
   ring.name = 'spawn-ring';
   ring.rotation.x = -Math.PI / 2;
   ring.visible = false;
@@ -147,7 +120,10 @@ function setupRendering() {
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(18.5))
       * Math.max(1, 1.44 / camera.aspect)));
     camera.updateProjectionMatrix();
-    renderer.setSize(width, height, false);
+    // Bound the work per frame on Retina displays and in full-screen mode.
+    const pixelBudget = mobile ? 1100000 : 2300000;
+    const ratio = Math.min(maxRatio, Math.sqrt(pixelBudget / (width * height)));
+    renderer.setDrawingBufferSize(width, height, ratio);
     if (environments && !ready) renderer.render(world, camera);
   };
   new ResizeObserver(resize).observe($('viewport'));
@@ -164,6 +140,8 @@ function activeRobot() {
 
 function makeRobot(id, rig, asset) {
   return {
+    ankles: rig.legs ? rig.legs.map(leg => leg.ankle.node)
+      : ['left_ankle_link', 'right_ankle_link'].map(name => rig.space.getObjectByName(name)).filter(Boolean),
     id, rig, asset, name: libraryNames[id] ?? rig.name, body: null, mode: 'rig', policy: null,
     policyEnvironment: null, policyError: '', rigSpeed: 1, policySpeed: policySpeedLimit(id),
   };
@@ -231,13 +209,17 @@ function setCamera(value) {
   if (value === 'follow') {
     const [x, y, z] = activeRobot().rig.position;
     controls.target.set(x, y, z);
-    camera.position.set(x + 3.1, y + 1.35, z + 3.45);
+    const { height, radius } = activeRobot().rig.capsule;
+    const distance = Math.max(2.7, (height + 2 * radius) * 2.58);
+    // Keep a clearer sight line past the other robots at their spawn positions.
+    if (loadedRobots.size > 1) camera.position.set(x + distance * 0.42, y + distance * 0.33, z + distance * 0.91);
+    else camera.position.set(x + distance * 0.68, y + distance * 0.18, z + distance * 0.735);
   } else if (value === 'top') {
     controls.target.set(0, 0, 0);
     camera.position.set(0, 16, 0.006);
   } else {
-    controls.target.set(0, 0.24, -0.05);
-    camera.position.set(8.3, 7.5, 9.7);
+    controls.target.set(0, 0.32, -0.05);
+    camera.position.set(6.9, 6.42, 11.35);
   }
   controls.update();
   setPressed(cameraButtons, 'camera', value);
@@ -498,8 +480,7 @@ function resetSimulation() {
 
 function showEnvironment(environment) {
   world.add(environment.visual);
-  world.getObjectByName('ground').position.y = (environment.groundY ?? 0) - 0.036;
-  world.getObjectByName('ground-grid').position.y = (environment.groundY ?? 0) - 0.033;
+  lighting.setScene(sceneId, environment.groundY ?? 0);
 }
 
 function selectScene(value) {
@@ -697,6 +678,7 @@ function frame(time) {
     }
   }
   updateCamera(elapsed);
+  lighting.updateFootShadows(loadedRobots, sceneId);
   renderer.render(world, camera);
   frames += 1;
   const window = time - reportAt;
