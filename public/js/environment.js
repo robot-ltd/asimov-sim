@@ -85,22 +85,29 @@ function loungeWindow(room, view) {
 }
 
 function outdoors() {
-  // Unwrap the panorama along the two walls in room coordinates. Each point
-  // on the glass keeps the same view as the camera orbits or follows a robot.
   const view = new THREE.ShaderMaterial({
     uniforms: { forest: { value: null } },
     vertexShader: `
-      varying vec2 forestUv;
+      varying vec2 wall;
+      varying vec3 ray;
       void main() {
-        float alongWall = position.x - max(position.z, 0.0);
-        forestUv = vec2(0.70 + alongWall * 0.08, 0.50 + (position.y - 1.3) * 0.16);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        // The rear windows run along +X and the lounge window along -Z.
+        wall = vec2(position.x - max(position.z, 0.0), position.y - 1.3);
+        ray = world.xyz - cameraPosition;
+        if (position.z > 0.0) ray = vec3(-ray.z, ray.y, ray.x);
+        gl_Position = projectionMatrix * viewMatrix * world;
       }
     `,
     fragmentShader: `
-      varying vec2 forestUv;
+      varying vec2 wall;
+      varying vec3 ray;
       uniform sampler2D forest;
       void main() {
+        // Aim 0.8 m past the glass. Soften the projection at grazing angles
+        // and within 0.6 m of the pane. Separate axes keep tree trunks vertical.
+        vec2 offset = 0.8 * ray.xy * inversesqrt(ray.xy * ray.xy + ray.z * ray.z + 0.36);
+        vec2 forestUv = vec2(0.695, 0.50) + (wall + offset) * vec2(0.075, 0.15);
         vec3 trees = texture2D(forest, forestUv, 0.6).rgb;
         gl_FragColor = vec4(vec3(0.043, 0.057, 0.061) + 1.7 * trees, 1.);
         #include <tonemapping_fragment>

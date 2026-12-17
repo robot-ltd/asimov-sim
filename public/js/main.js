@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { setupLighting } from './lighting.js';
 import { OrbitControls } from '../vendor/three/controls/OrbitControls.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
-import { buildFlat, buildHome, buildImported } from './environment.js?v=ccaeca8bf911';
+import { buildFlat, buildHome, buildImported } from './environment.js?v=13f6f4d6d197';
 
 const $ = id => document.getElementById(id);
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
@@ -98,13 +98,6 @@ function setupRendering() {
   lighting = setupLighting(world, mobile, MAX_ROBOTS, () => {
     if (!ready) renderer.render(world, camera);
   });
-  // An unobtrusive reference ring marks the spawn in each built-in scene.
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.37, 0.385, 48),
-    new THREE.MeshBasicMaterial({ color: 0xec9471, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
-  ring.name = 'spawn-ring';
-  ring.rotation.x = -Math.PI / 2;
-  ring.visible = false;
-  world.add(ring);
 
   camera = new THREE.PerspectiveCamera(37, 1, 0.08, 150);
   controls = new OrbitControls(camera, renderer.domElement);
@@ -498,10 +491,6 @@ function selectScene(value) {
   sceneId = value;
   showEnvironment(environment);
   if (value === 'imported') environment.visual.visible = !importedAsset || loadedRobots.has('imported');
-  const [x, y, z] = environment.spawn;
-  const ring = world.getObjectByName('spawn-ring');
-  ring.position.set(x, y + 0.013, z);
-  ring.visible = true;
   $('sceneTitle').textContent = environment.name;
   $('sceneDescription').textContent = descriptions[value];
   setPressed(sceneButtons, 'scene', value);
