@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 430" font-family="Arial, sans-serif" fill="#f4f1e7"><title>One Android PW1 stride</title><desc>Side views and minimum sole clearance for a 0.58 second simulated stride. Left foot in solid orange, right in dashed green.</desc><rect width="520" height="430" fill="#20211d"/>
+<text x="18" y="30" text-anchor="start" font-size="21" fill="#f4f1e7">One stride</text>
+<text x="499" y="30" text-anchor="end" font-size="17" fill="#c0c0b3">Travel  →</text>
+<polyline points="180,24 208,24" fill="none" stroke="#ff996e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="217" y="30" text-anchor="start" font-size="16" fill="#f4f1e7">Left</text>
+<polyline points="299,24 327,24" fill="none" stroke="#bada93" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<text x="336" y="30" text-anchor="start" font-size="16" fill="#f4f1e7">Right</text>
+<path d="M17 182L121 182" stroke="#c0c0b3" stroke-width="1" stroke-linecap="round"/>
+<polyline points="67.5,63.1 88.2,110.3 86.9,161.8 74.2,182.1 114.8,178.6 86.9,161.8" fill="none" stroke="#bada93" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<circle cx="67.5" cy="63.1" r="4" fill="#20211d" stroke="#bada93" stroke-width="2"/>
+<circle cx="88.2" cy="110.3" r="4" fill="#20211d" stroke="#bada93" stroke-width="2"/>
+<circle cx="86.9" cy="161.8" r="4" fill="#20211d" stroke="#bada93" stroke-width="2"/>
+<polyline points="66.9,63.7 68.4,115.2 47.8,162.4 33.5,181.6 74.3,181.6 47.8,162.4" fill="none" stroke="#ff996e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<circle cx="66.9" cy="63.7" r="4" fill="#20211d" stroke="#ff996e" stroke-width="2"/>
+<circle cx="68.4" cy="115.2" r="4" fill="#20211d" stroke="#ff996e" stroke-width="2"/>
+<circle cx="47.8" cy="162.4" r="4" fill="#20211d" stroke="#ff996e" stroke-width="2"/>
+<text x="67" y="205" text-anchor="middle" font-size="16" fill="#c0c0b3">0.00 s</text>
+<path d="M144 182L248 182" stroke="#c0c0b3" stroke-width="1" stroke-linecap="round"/>
+<polyline points="195.2,62.9 210.6,111.9 199.7,162.2 185.3,181.4 226.1,181.1 199.7,162.2" fill="none" stroke="#bada93" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<circle cx="195.2" cy="62.9" r="4" fill="#20211d" stroke="#bada93" stroke-width="2"/>
+<circle cx="210.6" cy="111.9" r="4" fill="#20211d" stroke="#bada93" stroke-width="2"/>
+<circle cx="199.7" cy="162.2" r="4" fill="#20211d" stroke="#bada93" stroke-width="2"/>
+<polyline points="194.4,62.0 199.3,113.4 172.4,157.4 158.8,177.2 199.6,175.6 172.4,157.4" fill="none" stroke="#ff996e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<circle cx="194.4" cy="62.0" r="4" fill="#20211d" stroke="#ff996e" stroke-width="2"/>
+<circle cx="199.3" cy="113.4" r="4" fill="#20211d" stroke="#ff996e" stroke-width="2"/>
+<circle cx="172.4" cy="157.4" r="4" fill="#20211d" stroke="#ff996e" stroke-width="2"/>
+<text x="194" y="205" text-anchor="middle" font-size="16" fill="#c0c0b3">0.12 s</text>
+<path d="M271 182L375 182" stroke="#c0c0b3" stroke-width="1" stroke-linecap="round"/>
+<polyline points="321.7,62.4 324.2,113.8 306.9,162.4 292.4,181.6 333.2,181.5 306.9,162.4" fill="none" stroke="#bada93" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<circle cx="321.7" cy="62.4" r="4" fill="#20211d" stroke="#bada93" stroke-width="2"/>
+<circle cx="324.2" cy="113.8" r="4" fill="#20211d" stroke="#bada93" stroke-width="2"/>
+<circle cx="306.9" cy="162.4" r="4" fill="#20211d" stroke="#bada93" stroke-width="2"/>
+<polyline points="320.9,62.0 339.4,110.1 337.1,161.6 323.9,181.6 364.6,179.0 337.1,161.6" fill="none" stroke="#ff996e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<circle cx="320.9" cy="62.0" r="4" fill="#20211d" stroke="#ff996e" stroke-width="2"/>
+<circle cx="339.4" cy="110.1" r="4" fill="#20211d" stroke="#ff996e" stroke-width="2"/>
+<circle cx="337.1" cy="161.6" r="4" fill="#20211d" stroke="#ff996e" stroke-width="2"/>
+<text x="321" y="205" text-anchor="middle" font-size="16" fill="#c0c0b3">0.28 s</text>
+<path d="M398 182L502 182" stroke="#c0c0b3" stroke-width="1" stroke-linecap="round"/>
+<polyline points="449.1,60.9 451.5,112.4 426.2,157.2 412.4,176.8 453.1,175.7 426.2,157.2" fill="none" stroke="#bada93" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<circle cx="449.1" cy="60.9" r="4" fill="#20211d" stroke="#bada93" stroke-width="2"/>
+<circle cx="451.5" cy="112.4" r="4" fill="#20211d" stroke="#bada93" stroke-width="2"/>
+<circle cx="426.2" cy="157.2" r="4" fill="#20211d" stroke="#bada93" stroke-width="2"/>
+<polyline points="448.5,62.6 461.8,112.2 449.8,162.1 435.5,181.3 476.3,181.1 449.8,162.1" fill="none" stroke="#ff996e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<circle cx="448.5" cy="62.6" r="4" fill="#20211d" stroke="#ff996e" stroke-width="2"/>
+<circle cx="461.8" cy="112.2" r="4" fill="#20211d" stroke="#ff996e" stroke-width="2"/>
+<circle cx="449.8" cy="162.1" r="4" fill="#20211d" stroke="#ff996e" stroke-width="2"/>
+<text x="448" y="205" text-anchor="middle" font-size="16" fill="#c0c0b3">0.40 s</text>
+<text x="18" y="248" text-anchor="start" font-size="18" fill="#f4f1e7">Sole clearance (mm)</text>
+<path d="M49 378L481 378" stroke="#414239" stroke-width="1" stroke-linecap="round"/>
+<text x="36" y="383" text-anchor="end" font-size="16" fill="#c0c0b3">0</text>
+<path d="M49 328L481 328" stroke="#414239" stroke-width="1" stroke-linecap="round"/>
+<text x="36" y="333" text-anchor="end" font-size="16" fill="#c0c0b3">10</text>
+<path d="M49 278L481 278" stroke="#414239" stroke-width="1" stroke-linecap="round"/>
+<text x="36" y="283" text-anchor="end" font-size="16" fill="#c0c0b3">20</text>
+<path d="M49.0 268L49.0 378" stroke="#414239" stroke-width="1" stroke-linecap="round"/>
+<text x="49.0" y="406" text-anchor="middle" font-size="15" fill="#c0c0b3">0.00 s</text>
+<path d="M153.3 268L153.3 378" stroke="#414239" stroke-width="1" stroke-linecap="round"/>
+<text x="153.3" y="406" text-anchor="middle" font-size="15" fill="#c0c0b3">0.14 s</text>
+<path d="M257.6 268L257.6 378" stroke="#414239" stroke-width="1" stroke-linecap="round"/>
+<text x="257.6" y="406" text-anchor="middle" font-size="15" fill="#c0c0b3">0.28 s</text>
+<path d="M361.8 268L361.8 378" stroke="#414239" stroke-width="1" stroke-linecap="round"/>
+<text x="361.8" y="406" text-anchor="middle" font-size="15" fill="#c0c0b3">0.42 s</text>
+<path d="M481.0 268L481.0 378" stroke="#414239" stroke-width="1" stroke-linecap="round"/>
+<text x="481.0" y="406" text-anchor="middle" font-size="15" fill="#c0c0b3">0.58 s</text>
+<polyline points="49.0,378 63.9,378 78.8,376.5 93.7,347.5 108.6,305.0 123.5,284.5 138.4,278.5 153.3,282.5 168.2,287.5 183.1,290.0 198.0,293 212.9,297.0 227.8,302.5 242.7,326.5 257.6,378 272.4,378 287.3,378 302.2,378 317.1,378 332.0,378 346.9,378 361.8,378 376.7,378 391.6,378 406.5,378 421.4,378 436.3,378 451.2,378 466.1,378 481.0,378" fill="none" stroke="#ff996e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<polyline points="49.0,378 63.9,378 78.8,378 93.7,378 108.6,378 123.5,378 138.4,378 153.3,378 168.2,378 183.1,378 198.0,378 212.9,378 227.8,378 242.7,378 257.6,378 272.4,378 287.3,373 302.2,339.5 317.1,298 332.0,280.5 346.9,278.5 361.8,282.0 376.7,285.5 391.6,288.5 406.5,289.5 421.4,289.5 436.3,290.5 451.2,311.5 466.1,363 481.0,378" fill="none" stroke="#bada93" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+</svg>

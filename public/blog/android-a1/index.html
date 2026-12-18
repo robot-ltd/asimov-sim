@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181916">
+  <meta name="description" content="Explore Android A1 by ROBOT LTD, its on-device communication LLM, all 27 joint ranges and the Android PW1 reinforcement learning controller in Asimov Sim.">
+  <title>Meet Android A1, a companion robot by ROBOT LTD · Asimov Sim</title>
+  <link rel="canonical" href="https://asimovsim.com/blog/android-a1/">
+  <link rel="icon" href="../../assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../../assets/mark.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="../../styles.css?v=44d1a351c00d">
+  <link rel="stylesheet" href="../blog.css?v=636cc27d3afa">
+</head>
+<body class="blog-page">
+  <header class="topbar">
+    <a class="brand" href="../../"><img class="brand-wordmark" src="../../assets/asimov-sim-wordmark.svg" alt="Asimov Sim home" width="260" height="19"></a>
+    <nav class="top-actions" aria-label="Main">
+      <a class="nav-link" href="../../">Simulator</a>
+      <a class="nav-link" href="../" aria-current="location">Blog</a>
+      <a class="github-link" href="https://github.com/robot-ltd/asimov-sim" aria-label="Asimov Sim on GitHub">
+        <img src="../../assets/github-mark.svg" width="16" height="16" alt=""><span>GitHub</span>
+      </a>
+    </nav>
+  </header>
+
+  <main class="blog-shell">
+    <article class="blog-article">
+      <header class="article-intro">
+        <a class="back-link" href="../"><span aria-hidden="true">←</span> All posts</a>
+        <time datetime="2026-12-18">18 December 2026</time>
+        <h1>Meet Android A1, a companion robot by ROBOT LTD</h1>
+        <p class="blog-deck">Android A1 is a companion robot from ROBOT LTD. It walks around your home, takes a seat beside you and chats with you. All of its computing happens on board, including the language processing that keeps the conversation going.</p>
+      </header>
+
+      <div class="article-layout">
+        <nav class="article-toc" aria-label="In this post">
+          <h2>In this post</h2>
+          <a href="#home">A1 at home</a>
+          <a href="#walking">Walking across a room</a>
+          <a href="#sitting">Chairs and sofas</a>
+          <a href="#on-device">On-device conversation</a>
+          <a href="#joints">Joint ranges</a>
+          <a href="#servos">Leg servos</a>
+          <a href="#pw1">Android PW1</a>
+          <a href="#try">Try A1</a>
+        </nav>
+        <div class="article-content">
+          <section id="home">
+            <figure class="technical-figure">
+              <img src="home.webp?v=0457de97b4eb" width="1536" height="1024" fetchpriority="high" alt="Android A1 standing on an oak floor beside a low linen sofa in a sunlit minimalist living room">
+              <figcaption>Android A1 at home.</figcaption>
+            </figure>
+            <h2>“Come and sit with me”</h2>
+            <p>You make room on the sofa and invite A1 to join you. As you talk about your day, A1 walks around the coffee table, turns and settles in beside you.</p>
+            <p>At 107 cm tall and 22.7 kg, A1 has to judge a seat a little differently from an adult. The sensor layout described here illustrates how A1 navigates the room and settles onto the cushion. In the browser demo, you can test each joint and control A1’s walk.</p>
+          </section>
+
+          <section id="walking">
+            <h2>Walking across a furnished room</h2>
+            <p>The shortest route to the sofa runs between a coffee table and an armchair. Is there enough room? A1 uses depth information to measure the gap. The route has to clear the widest part of the robot, including the swing of its arms. When someone steps into the gap, A1 pauses and checks the path again.</p>
+            <p>The route planner picks a direction. The motion controller handles each step. In this design, joint encoders track the angles of the hips, knees and ankles. An inertial measurement unit in the torso measures rotation and acceleration, while pressure sensors in the soles tell the controller how much weight each foot carries.</p>
+            <p>The motor controller reads those signals and adjusts joint torque throughout the walk. It runs independently of the language model, so A1 keeps its balance while it works out what to say next.</p>
+          </section>
+
+          <section id="sitting">
+            <h2>Why a sofa is different from a chair</h2>
+            <p>A firm chair takes A1’s weight almost as soon as it sits down. A sofa cushion keeps sinking after first contact, especially on the side where you’re already sitting. A1’s seating controller tracks how much weight shifts from the feet to the seat as the cushion compresses.</p>
+            <p><strong>Finding a seat.</strong> A1 checks the height, depth and available width of the seat. Each shin measures 215 mm, and the ankle pivot sits 80 mm above the sole. With the shin upright, that puts the knee pivot just 295 mm above the floor. A high seat can leave A1’s feet dangling, so choosing a spot also means checking how to get back up.</p>
+            <p><strong>Lowering onto the cushion.</strong> A1 bends its knees and leans forward as its hips move back. In the seating design, pressure pads beneath the pelvis register the first touch of the cushion. The controller compares those readings with the pressure under each foot to tell when the sofa supports A1’s weight.</p>
+            <p><strong>Getting back up.</strong> A1 draws its feet underneath its body and leans forward to shift weight back onto the soles. The hips and knees then straighten together. On a deep sofa, A1 starts lower in the cushion and has farther to rise than on a firm chair of the same height.</p>
+          </section>
+
+          <section id="on-device">
+            <h2>Keeping the conversation on board</h2>
+            <p>A1’s large language model (LLM) runs on the robot. If the Wi-Fi cuts out, A1 can still follow the conversation and reply without sending your words to a cloud service.</p>
+            <figure class="technical-figure">
+              <img src="detail.webp" width="1536" height="1024" loading="lazy" alt="Close-up of A1’s oval face, glossy black eyes, neck and shoulder joints">
+            </figure>
+            <p>The audio design uses a microphone array to locate your voice. When you interrupt A1 mid-sentence, the microphones pick up both voices. Echo cancellation uses a copy of the audio playing through A1’s speaker to reduce its own voice in the recording, making yours easier to hear.</p>
+            <p>Local speech recognition turns your words into text. The LLM uses the conversation so far to compose a reply, and speech synthesis gives that reply a voice. When you say “Come and sit with me,” the language model also passes the invitation to the motion planner. The planner checks the route and the seat while A1 answers.</p>
+          </section>
+
+          <section id="joints">
+            <h2>How A1’s 27 joints fit together</h2>
+            <p>Each leg has five degrees of freedom. Each arm has six, plus one for the gripper. Two neck joints let A1 turn and nod, and a single waist joint lets it lean forward. You can move each axis independently in <strong>Robot profiles</strong>.</p>
+            <figure class="technical-figure a1-views">
+              <a href="front.webp?v=2afc0ea9e71e"><img src="front.webp?v=2afc0ea9e71e" width="1024" height="1536" loading="lazy" alt="Full-length front view of Android A1"></a>
+              <a href="side.webp?v=56388b144659"><img src="side.webp?v=56388b144659" width="1024" height="1536" loading="lazy" alt="Three-quarter view of Android A1 showing the elbow, knee and ankle pivots"></a>
+              <figcaption>Front and three-quarter views of A1. Select either image to see it at full resolution.</figcaption>
+            </figure>
+            <p>The table gives the lower and upper limits in radians relative to the model’s reference pose. Paired joints use the same limits on both sides except for shoulder roll, where the signs mirror each other.</p>
+            <table class="spec-table" aria-label="Android A1 joint limits in radians">
+              <thead><tr><th scope="col">Joint</th><th scope="col">Count</th><th scope="col">Min (rad)</th><th scope="col">Max (rad)</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Neck yaw</th><td>1</td><td>−1.57</td><td>1.57</td></tr>
+                <tr><th scope="row">Neck pitch</th><td>1</td><td>−0.62</td><td>0.80</td></tr>
+                <tr><th scope="row">Waist pitch</th><td>1</td><td>−0.38</td><td>1.05</td></tr>
+                <tr><th scope="row">Shoulder pitch</th><td>2</td><td>−2.80</td><td>1.50</td></tr>
+                <tr><th scope="row">Left shoulder roll</th><td>1</td><td>−0.35</td><td>2.60</td></tr>
+                <tr><th scope="row">Right shoulder roll</th><td>1</td><td>−2.60</td><td>0.35</td></tr>
+                <tr><th scope="row">Shoulder yaw</th><td>2</td><td>−2.35</td><td>2.35</td></tr>
+                <tr><th scope="row">Elbow pitch</th><td>2</td><td>−2.25</td><td>0.24</td></tr>
+                <tr><th scope="row">Wrist roll</th><td>2</td><td>−π</td><td>π</td></tr>
+                <tr><th scope="row">Wrist pitch</th><td>2</td><td>−1.20</td><td>1.20</td></tr>
+                <tr><th scope="row">Gripper</th><td>2</td><td>0</td><td>0.42</td></tr>
+                <tr><th scope="row">Hip yaw</th><td>2</td><td>−0.43</td><td>0.43</td></tr>
+                <tr><th scope="row">Hip roll</th><td>2</td><td>−0.43</td><td>0.43</td></tr>
+                <tr><th scope="row">Hip pitch</th><td>2</td><td>−1.57</td><td>1.57</td></tr>
+                <tr><th scope="row">Knee</th><td>2</td><td>−0.26</td><td>2.05</td></tr>
+                <tr><th scope="row">Ankle pitch</th><td>2</td><td>−0.87</td><td>0.52</td></tr>
+              </tbody>
+            </table>
+            <p>The thigh and shin each measure 215 mm between joint centres. The ankle pivots 80 mm above the sole. Each shoe measures 175 × 85 mm, with a slightly smaller 170 × 80 mm contact patch in the physics model.</p>
+          </section>
+
+          <section id="servos">
+            <h2>Ten servo loops for walking</h2>
+            <p>In RL policy mode, MuJoCo models the upper body as one rigid mass. Android PW1 controls five motors per leg. Each motor follows a target angle using proportional–derivative (PD) control. The proportional gain (Kp) pulls the joint towards its target. The damping gain (Kd) resists rapid motion.</p>
+            <figure class="technical-figure">
+              <img src="servo-travel.svg" width="520" height="325" alt="Hip yaw and roll each span −25° to 25°, hip pitch −90° to 90°, knee −15° to 117° and ankle pitch −50° to 30°.">
+              <figcaption>Each bar shows the travel of one simulated servo on either leg, rounded to the nearest degree. The diamonds mark PW1’s starting pose. The knee starts slightly bent at 17°, leaving room to straighten as well as flex.</figcaption>
+            </figure>
+            <table class="spec-table" aria-label="Simulated servo settings per leg">
+              <thead><tr><th scope="col">Axis</th><th scope="col">Torque limit<br>(N·m)</th><th scope="col">Kp<br>(N·m/rad)</th><th scope="col">Kd<br>(N·m·s/rad)</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Hip yaw, roll, pitch (each)</th><td>±44</td><td>35.43</td><td>0.346</td></tr>
+                <tr><th scope="row">Knee</th><td>±66</td><td>47.25</td><td>0.693</td></tr>
+                <tr><th scope="row">Ankle pitch</th><td>±8.8</td><td>9.45</td><td>0.346</td></tr>
+              </tbody>
+            </table>
+            <p>For example, a stationary knee 0.10 radians short of its target receives about 4.7 N·m of corrective torque. As the knee moves, damping reduces the push. These limits and gains describe the simulation. Physical servo models, gear ratios and continuous torque ratings remain unspecified.</p>
+          </section>
+
+          <section id="pw1">
+            <h2>Adapting a taller robot’s gait with Android PW1</h2>
+            <p>Android PW1 reuses the pretrained Unitree H1 reinforcement learning (RL) network without retraining. Both robots use the same five walking axes per leg, but A1’s 215 mm leg segments are just over half the length of H1’s 400 mm segments. PW1 rescales the network’s sense of time, speed and joint motion to suit the shorter stride, and adjusts motor gains for A1’s mass and proportions.</p>
+            <p><strong>41 inputs.</strong> The network reads three angular velocities, three components of gravity in the robot’s frame, three motion commands, ten joint angle offsets, ten joint velocities, ten previous actions and two signals that mark progress through a stride.</p>
+            <p><strong>10 outputs.</strong> A 64-unit long short-term memory (LSTM) layer tracks recent motion. A 32-unit layer with ELU activation feeds ten outputs, one per leg motor. Each output shifts its target by 0.25 radians per unit from a neutral pose with hip pitch at −0.10, knee at 0.30 and ankle pitch at −0.20 radians.</p>
+            <p><strong>70 decisions per second.</strong> MuJoCo updates physics and motor torque at 700 Hz in simulated time. The network sets new targets every ten physics steps. The controls allow up to 0.5 m/s of walking speed and 0.85 rad/s of turning. PW1 shortens the stride in tight turns and corrects inward hip roll by up to 0.09 radians per side while stepping.</p>
+            <figure class="technical-figure">
+              <img src="pw1-stride.svg" width="520" height="430" alt="Four side views of A1 stepping to the right. Left sole clearance peaks at 19.9 mm at 0.12 s and right at 19.9 mm at 0.40 s.">
+              <figcaption>One simulated stride on the flat test floor at a 0.5 m/s command, from one right foot landing to the next. Each foot clears the floor by about 20 mm at its peak. The graph tracks the lowest corner of each sole every 20 ms, with values below floor level shown as zero.</figcaption>
+            </figure>
+            <p><strong>Coming to rest.</strong> Once the speed and turn commands reach zero, PW1 gives the last step 0.40 seconds to settle. It then fades both stride signals to zero over 0.56 seconds. The hip correction fades with them, so it stops nudging the feet apart. The network keeps balancing A1 even when both feet are planted.</p>
+          </section>
+
+          <section id="try">
+            <h2>Try A1 on the test floor</h2>
+            <p>Open <strong>Robot profiles</strong> and move the left and right shoulder roll sliders in opposite directions to raise both arms together. Choose <strong>Reset pose</strong>, close the profile and start the simulation with Android A1 selected.</p>
+            <p>Switch to <strong>Test floor</strong> and keep <strong>RL policy</strong> selected. Hold <kbd>W</kbd> to walk, then release it and watch the last footfall. Now hold <kbd>A</kbd> to turn in place. You’ll see the stepping rhythm return even though you haven’t asked A1 to move forward.</p>
+            <p class="spec-sources"><a href="https://github.com/robot-ltd/asimov-sim/blob/main/tools/build_android.py">Joint definitions</a><a href="../../assets/android/dynamics.xml">MuJoCo model</a><a href="https://github.com/robot-ltd/asimov-sim/blob/main/public/js/android-policy.js">PW1 controller</a><a href="https://github.com/robot-ltd/asimov-sim/blob/main/public/js/policy.js">Network and servo code</a></p>
+          </section>
+
+          <a class="read-link" href="../../">Open Asimov Sim <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="blog-shell blog-footer">
+    <div class="footer-brand"><img src="../../assets/as-watermark.svg" alt="" width="26" height="18"> <span>Asimov Sim by <strong>ROBOT LTD</strong></span></div>
+    <nav aria-label="Project links"><a href="../">All posts</a><a href="../../THIRD-PARTY.txt">Credits and licenses</a></nav>
+  </footer>
+</body>
+</html>
