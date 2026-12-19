@@ -471,9 +471,16 @@ function resetSimulation() {
   refreshTelemetry(0);
 }
 
-function showEnvironment(environment) {
+function showEnvironment(value) {
+  const environment = environments[value];
+  if (sceneId !== value) world.remove(environments[sceneId].visual);
+  sceneId = value;
   world.add(environment.visual);
   lighting.setScene(sceneId, environment.groundY ?? 0);
+  if (value === 'imported') environment.visual.visible = !importedAsset || loadedRobots.has('imported');
+  $('sceneTitle').textContent = environment.name;
+  $('sceneDescription').textContent = descriptions[value];
+  setPressed(sceneButtons, 'scene', value);
 }
 
 function selectScene(value) {
@@ -487,13 +494,7 @@ function selectScene(value) {
       robot.policyEnvironment = null;
     }
   }
-  if (sceneId !== value) world.remove(environments[sceneId].visual);
-  sceneId = value;
-  showEnvironment(environment);
-  if (value === 'imported') environment.visual.visible = !importedAsset || loadedRobots.has('imported');
-  $('sceneTitle').textContent = environment.name;
-  $('sceneDescription').textContent = descriptions[value];
-  setPressed(sceneButtons, 'scene', value);
+  showEnvironment(value);
   resetSimulation();
   setCamera(value === 'flat' ? 'follow' : 'overview');
 }
@@ -1083,9 +1084,15 @@ $('removeAsset').addEventListener('click', () => {
 
 export function preparePreview() {
   setupRendering();
-  environments = { home: buildHome() };
-  showEnvironment(environments.home);
+  environments = { home: buildHome(), flat: buildFlat() };
+  showEnvironment(sceneId);
   setCamera('overview');
+  renderer.render(world, camera);
+}
+
+export function previewScene(value) {
+  if (value === sceneId || !environments[value] || physy) return;
+  showEnvironment(value);
   renderer.render(world, camera);
 }
 
@@ -1095,7 +1102,6 @@ export async function start(selection = 'android') {
       ids.some(id => !Object.hasOwn(libraryNames, id))) {
     throw new Error(`Choose 1 to ${MAX_ROBOTS} robots from the library.`);
   }
-  environments.flat = buildFlat();
   $('loadDetail').textContent = 'Loading local physics…';
   const [robots, { PhysY }] = await Promise.all([
     import('./robot.js?v=3def0820989d'),
@@ -1103,7 +1109,7 @@ export async function start(selection = 'android') {
   ]);
   robotModule = robots;
   physy = await PhysY.create();
-  selectScene('home');
+  physy.load(environments[sceneId]);
   const errors = [];
   for (const [index, id] of ids.entries()) {
     $('loadDetail').textContent = `Loading ${libraryNames[id]} and its walking policy (${index + 1} of ${ids.length})…`;
@@ -1115,6 +1121,7 @@ export async function start(selection = 'android') {
   }
   if (!activeRobot()) throw new Error(errors.join(' '));
   ready = true;
+  if (sceneId === 'flat') setCamera('follow');
   refreshRobot();
   refreshTransport();
   reportAt = performance.now();

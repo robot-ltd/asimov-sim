@@ -66,7 +66,7 @@
       <section class="viewport-frame panel" id="viewFrame" aria-label="Simulation viewport">
         <div class="scene-bar">
           <div class="panel-heading"><svg><use href="#i-box"/></svg> Scene viewport</div>
-          <div id="scenes" class="scenes" role="group" aria-label="Environment" data-start-gated>
+          <div id="scenes" class="scenes" role="group" aria-label="Environment">
             <button type="button" data-scene="home" aria-pressed="true"><svg><use href="#i-house"/></svg> <span>Residence</span></button>
             <button type="button" data-scene="flat" aria-pressed="false"><svg><use href="#i-box"/></svg> <span>Test floor</span></button>
             <button type="button" data-scene="imported" aria-pressed="false" hidden>Imported</button>
@@ -369,13 +369,21 @@
       startButton.click();
     });
 
-    const preview = import('./js/main.js?v=0050eee4a9b5').then(simulator => {
+    const preview = import('./js/main.js?v=2774e36207be').then(simulator => {
       simulator.preparePreview();
       previewController = simulator.previewController;
       previewController(selectedRobots[0]?.value);
       loading.classList.add('has-preview');
       return { simulator };
     }).catch(error => ({ error }));
+
+    // Queue early scene choices in case the renderer is still loading.
+    document.getElementById('scenes').addEventListener('click', async event => {
+      const button = event.target.closest('[data-scene]');
+      if (!button || startupPanel.hidden) return;
+      const { simulator } = await preview;
+      simulator?.previewScene(button.dataset.scene);
+    });
 
     startButton.addEventListener('click', async () => {
       const ids = selectedRobots.map(input => input.value);

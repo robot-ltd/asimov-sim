@@ -36,7 +36,7 @@ After changing the room geometry, serve the repository root with the thumbnail c
 
 ## Choose and drive a robot
 
-- The viewport previews Residential Lab with **Android A1** selected by default. Select up to three robot thumbnails, then select **Start Asimov Sim** to load their walking policies. The first selected robot is the one you control.
+- The viewport previews Residential Lab with **Android A1** selected by default. Choose **Residence** or **Test floor** to preview the starting environment. Select up to three robot thumbnails, then select **Start Asimov Sim** to load their walking policies. The first selected robot is the one you control.
 - Open **Robots** to **Add** or **Remove** individual robots in the scene. Choose **Take control** on a loaded robot to drive it.
 - Open **Robot profiles** before startup or **Profile** on a card in the Robots menu to see robot specifications and test joint ranges. The sliders pose a separate preview robot. **Reset pose** restores its neutral joint positions.
 - Hold **W / S** to move forward or backward and **A / D** to turn. Arrow keys and the on-screen pad work too.
