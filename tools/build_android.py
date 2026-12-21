@@ -258,18 +258,6 @@ def build_robot():
         (68, 75, 85), (138, 80, 91), (199, 80, 94), (226, 78, 93),
         (248, 74, 89), (266, 68, 82), (279, 58, 71), (284, 48, 60)]
     torso.skin(SHELL, (0, 0, 0), shell, power=2.7, segments=64)
-    # Follow the curve of the lower shell with a bank of narrow air intakes.
-    heights, depths, widths = zip(*shell)
-    for i in range(-8, 9):
-        y = 6 * i
-        top = 103 - .75 * i**2
-        slots = []
-        for z, r in [(27, .4), (28, 1.4), (min(68, top-2), 1.4), (top-1, 1.4), (top, .4)]:
-            depth = np.interp(z, heights, depths)
-            width = np.interp(z, heights, widths)
-            x = depth * (1 - abs(y / width)**2.7)**(1/2.7)
-            slots.append((z, r, r, x-.8, y))
-        torso.skin(EDGE, (0, 0, 0), slots, segments=12)
     torso.pad(BLACK, (0, 0, TORSO_HEIGHT-4), (102, 128, 14), 6, 2.3)
     # Recessed rear battery pack, grab handle and ventilation slots.
     torso.pad(RUBBER, (-68, 0, 138), (52, 152, 220), 20, 3, X, 40)

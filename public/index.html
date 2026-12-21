@@ -79,7 +79,7 @@
               <fieldset class="startup-robots" id="startupRobots" data-limit="3" aria-describedby="startupCount">
                 <legend><img src="assets/mark.svg?v=b808d4b5a6ca" alt="" width="24" height="24"> Choose robots</legend>
                 <div class="startup-robot-options">
-                  <label class="startup-robot" title="Android A1 by ROBOT LTD"><input type="checkbox" name="startupRobot" value="android" checked><span class="startup-robot-card"><img src="assets/android/thumbnail.webp?v=9240bf920c96" alt="" width="144" height="144">Android A1</span></label>
+                  <label class="startup-robot" title="Android A1 by ROBOT LTD"><input type="checkbox" name="startupRobot" value="android" checked><span class="startup-robot-card"><img src="assets/android/thumbnail.webp?v=60a6d936f566" alt="" width="144" height="144">Android A1</span></label>
                   <label class="startup-robot"><input type="checkbox" name="startupRobot" value="h1"><span class="startup-robot-card"><img src="assets/h1/thumbnail.webp?v=19b3ebd4b876" alt="" width="144" height="144">Unitree H1</span></label>
                   <label class="startup-robot"><input type="checkbox" name="startupRobot" value="h2"><span class="startup-robot-card"><img src="assets/h2/thumbnail.webp?v=19a22b3b537a" alt="" width="144" height="144">Unitree H2</span></label>
                   <label class="startup-robot"><input type="checkbox" name="startupRobot" value="r1"><span class="startup-robot-card"><img src="assets/r1/thumbnail.webp?v=d921fc46dd92" alt="" width="144" height="144">Unitree R1</span></label>
@@ -225,7 +225,7 @@
     <p id="robotMessage" role="status"></p>
     <div class="robot-options" role="group" aria-label="Robots">
       <div class="robot-menu-card android-option">
-        <button type="button" class="robot-option" data-robot="android"><img src="assets/android/thumbnail.webp?v=9240bf920c96" loading="lazy" alt="" width="144" height="144"><strong>Android A1</strong><span>ROBOT LTD<br>Animation · RL policy</span><span class="robot-option-state"></span></button>
+        <button type="button" class="robot-option" data-robot="android"><img src="assets/android/thumbnail.webp?v=60a6d936f566" loading="lazy" alt="" width="144" height="144"><strong>Android A1</strong><span>ROBOT LTD<br>Animation · RL policy</span><span class="robot-option-state"></span></button>
         <button class="button robot-remove" type="button" hidden>Remove</button>
         <button class="button robot-profile-link" type="button" data-profile="android" aria-haspopup="dialog" aria-controls="robotProfile">Profile</button>
       </div>
@@ -369,7 +369,7 @@
       startButton.click();
     });
 
-    const preview = import('./js/main.js?v=2774e36207be').then(simulator => {
+    const preview = import('./js/main.js?v=cab7b6e41b5a').then(simulator => {
       simulator.preparePreview();
       previewController = simulator.previewController;
       previewController(selectedRobots[0]?.value);

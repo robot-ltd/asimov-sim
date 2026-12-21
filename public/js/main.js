@@ -160,7 +160,7 @@ async function loadRobotGlb(id) {
     if (!file) throw new Error('This robot has been removed.');
     return parseGlb(await file.arrayBuffer());
   }
-  const version = { r1: 'c5426d02faba', android: 'b4cb2d29016f' }[id];
+  const version = { r1: 'c5426d02faba', android: '3d060859dcf8' }[id];
   const response = await fetch(`assets/${id}/model.glb${version ? '?v=' + version : ''}`);
   if (!response.ok) throw new Error(`Model request returned HTTP ${response.status}.`);
   return parseGlb(await response.arrayBuffer());
