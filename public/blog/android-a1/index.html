@@ -41,7 +41,7 @@
           <a href="#sitting">Chairs and sofas</a>
           <a href="#on-device">On-device conversation</a>
           <a href="#joints">Joint ranges</a>
-          <a href="#servos">Leg servos</a>
+          <a href="#servos">Leg and arm servos</a>
           <a href="#pw1">Android PW1</a>
           <a href="#try">Try A1</a>
         </nav>
@@ -115,18 +115,21 @@
           </section>
 
           <section id="servos">
-            <h2>Ten servo loops for walking</h2>
-            <p>In RL policy mode, MuJoCo models the upper body as one rigid mass. Android PW1 controls five motors per leg. Each motor follows a target angle using proportional–derivative (PD) control. The proportional gain (Kp) pulls the joint towards its target. The damping gain (Kd) resists rapid motion.</p>
+            <h2>How the legs and arms work together</h2>
+            <p>In RL policy mode, Android PW1 controls five motors per leg. A separate controller reads the hip and knee angles 50 times a second. As the left leg swings forward, the right shoulder swings forward and the right elbow bends a little more. The pattern reverses on the next step.</p>
+            <p>MuJoCo simulates an estimated 370 g per upper arm and 230 g per forearm, including the wrist and gripper. Moving those masses affects the torso motion that PW1 senses as it balances. Each of the 14 motors follows a target angle using proportional–derivative (PD) control. The proportional gain (Kp) pulls the joint towards its target. The damping gain (Kd) resists rapid motion.</p>
             <figure class="technical-figure">
               <img src="servo-travel.svg" width="520" height="325" alt="Hip yaw and roll each span −25° to 25°, hip pitch −90° to 90°, knee −15° to 117° and ankle pitch −50° to 30°.">
               <figcaption>Each bar shows the travel of one simulated servo on either leg, rounded to the nearest degree. The diamonds mark PW1’s starting pose. The knee starts slightly bent at 17°, leaving room to straighten as well as flex.</figcaption>
             </figure>
-            <table class="spec-table" aria-label="Simulated servo settings per leg">
+            <table class="spec-table" aria-label="Simulated servo settings on each side of A1">
               <thead><tr><th scope="col">Axis</th><th scope="col">Torque limit<br>(N·m)</th><th scope="col">Kp<br>(N·m/rad)</th><th scope="col">Kd<br>(N·m·s/rad)</th></tr></thead>
               <tbody>
                 <tr><th scope="row">Hip yaw, roll, pitch (each)</th><td>±44</td><td>35.43</td><td>0.346</td></tr>
                 <tr><th scope="row">Knee</th><td>±66</td><td>47.25</td><td>0.693</td></tr>
                 <tr><th scope="row">Ankle pitch</th><td>±8.8</td><td>9.45</td><td>0.346</td></tr>
+                <tr><th scope="row">Shoulder pitch</th><td>±6</td><td>60</td><td>2.2</td></tr>
+                <tr><th scope="row">Elbow pitch</th><td>±3</td><td>20</td><td>0.65</td></tr>
               </tbody>
             </table>
             <p>For example, a stationary knee 0.10 radians short of its target receives about 4.7 N·m of corrective torque. As the knee moves, damping reduces the push. These limits and gains describe the simulation. Physical servo models, gear ratios and continuous torque ratings remain unspecified.</p>
@@ -140,7 +143,7 @@
             <p><strong>70 decisions per second.</strong> MuJoCo updates physics and motor torque at 700 Hz in simulated time. The network sets new targets every ten physics steps. The controls allow up to 0.5 m/s of walking speed and 0.85 rad/s of turning. PW1 shortens the stride in tight turns and corrects inward hip roll by up to 0.09 radians per side while stepping.</p>
             <figure class="technical-figure">
               <img src="pw1-stride.svg" width="520" height="430" alt="Four side views of A1 stepping to the right. Left sole clearance peaks at 19.9 mm at 0.12 s and right at 19.9 mm at 0.40 s.">
-              <figcaption>One simulated stride on the flat test floor at a 0.5 m/s command, from one right foot landing to the next. Each foot clears the floor by about 20 mm at its peak. The graph tracks the lowest corner of each sole every 20 ms, with values below floor level shown as zero.</figcaption>
+              <figcaption>One stride from the original simulation with fixed arms, recorded on the flat test floor at a 0.5 m/s command. Each foot clears the floor by about 20 mm at its peak. The graph tracks the lowest corner of each sole every 20 ms, with values below floor level shown as zero.</figcaption>
             </figure>
             <p><strong>Coming to rest.</strong> Once the speed and turn commands reach zero, PW1 gives the last step 0.40 seconds to settle. It then fades both stride signals to zero over 0.56 seconds. The hip correction fades with them, so it stops nudging the feet apart. The network keeps balancing A1 even when both feet are planted.</p>
           </section>

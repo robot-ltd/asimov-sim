@@ -160,7 +160,7 @@ async function loadRobotGlb(id) {
     if (!file) throw new Error('This robot has been removed.');
     return parseGlb(await file.arrayBuffer());
   }
-  const version = { r1: 'c5426d02faba', android: '3d060859dcf8' }[id];
+  const version = { r1: 'c5426d02faba', android: '62f5133774b8' }[id];
   const response = await fetch(`assets/${id}/model.glb${version ? '?v=' + version : ''}`);
   if (!response.ok) throw new Error(`Model request returned HTTP ${response.status}.`);
   return parseGlb(await response.arrayBuffer());
@@ -415,7 +415,7 @@ function refreshTransport() {
 }
 
 function syncRobot({ mode, rig, policy, body }, dt) {
-  if (mode === 'policy') rig.applyPolicy(policy.data.qpos, policy.joints);
+  if (mode === 'policy') rig.applyPolicy(policy.data.qpos, policy.joints, policy.armSwing);
   else rig.animate(body, dt);
 }
 
@@ -509,8 +509,8 @@ async function createLibraryPolicy({ id, asset }) {
     return LunaWalkingSimulation.create();
   }
   if (id === 'android') {
-    const { createAndroidPolicy } = await import('./android-policy.js?v=c1f6a566e540');
-    return createAndroidPolicy();
+    const { createAndroidPolicy } = await import('./android-policy.js?v=8e0a2a775eb3');
+    return createAndroidPolicy({ physicalArms: new URLSearchParams(location.search).get('arms') !== 'visual' });
   }
   if (id === 'oli' || id === 'ergocub') {
     const { createJointWalking } = await import('./joint-walking.js?v=b1e181d57306');
@@ -1104,7 +1104,7 @@ export async function start(selection = 'android') {
   }
   $('loadDetail').textContent = 'Loading local physics…';
   const [robots, { PhysY }] = await Promise.all([
-    import('./robot.js?v=3def0820989d'),
+    import('./robot.js?v=343890e5a851'),
     import('./physy.js?v=16a6ef774d58'),
   ]);
   robotModule = robots;

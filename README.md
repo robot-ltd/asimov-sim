@@ -63,7 +63,9 @@ Android A1 is a simulated humanoid by ROBOT LTD. It stands 107 cm tall, weighs 2
 
 Android A1 measures 287 mm from the waist pivot to the neck joint. The chest shell is 188 mm wide. Each thigh and shin measures 215 mm between joint centres. Each 175 × 85 mm shoe has an ankle pivot 80 mm above the sole and a 170 × 80 mm contact area in MuJoCo.
 
-**Android PW1** is the A1 walking policy in **RL policy** mode. It reuses the bundled Unitree H1 weights without retraining. The adapter scales timing, observations, velocity commands and motor gains for the A1’s leg length and mass. MuJoCo simulates ten leg actuators and treats the upper body as a single rigid mass with an estimated centre of mass and inertia. The robot walks at up to 0.5 m/s and shortens its stride in tight turns. Use **Animation** for arm swing and jumping.
+**Android PW1** is the A1 walking policy in **RL policy** mode. It reuses the bundled Unitree H1 weights without retraining. The adapter scales timing, observations, velocity commands and motor gains for A1’s leg length and mass. The network drives ten leg motors. The robot walks at up to 0.5 m/s and shortens its stride in tight turns. Use **Animation** for jumping.
+
+A separate controller uses measured hip and knee angles to swing the opposite arm forward and bend the elbow. MuJoCo simulates four torque-limited pitch servos and feeds the effects of arm movement back to PW1 through body motion. Each arm accounts for an estimated 0.60 kg of the original 22.7 kg. To compare with the previous rigid-body model and visual arm swing, append `?arms=visual` to the simulator URL or the browser checks below.
 
 When you release the controls, Android A1 slows down and finishes its stride. The adapter fades the policy's two gait phase inputs to zero so the robot can balance with both feet planted. MuJoCo and the neural network continue running while it stands. A walking or turning command restores the gait immediately.
 

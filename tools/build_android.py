@@ -13,7 +13,7 @@ import numpy as np
 DEST = Path(__file__).resolve().parents[1] / 'public/assets/android/model.glb'
 X, Y, Z = [1, 0, 0], [0, 1, 0], [0, 0, 1]
 # Neutral finishes throughout, including reflections in the camera lenses.
-SHELL, RIM, EDGE = 'f6f6f6', 'd7d7d7', '888888'
+SHELL, RIM = 'f6f6f6', 'd7d7d7'
 JOINT, RUBBER, BLACK, GLASS, LENS = '383838', '232323', '101010', '070707', '303030'
 ANKLE_HEIGHT = 80  # Floor to pitch joint, also used in the MuJoCo shoe offsets.
 LEG_LINK = 215  # Equal hip-to-knee and knee-to-ankle pivot distances.
@@ -173,23 +173,31 @@ def build_arm(torso, side, sign):
         (-106, 30, 30), (-104, 35, 35), (-98, 37, 37),
         (-60, 37, 37), (-54, 34, 34), (-51, 28, 28)], power=2.2)
     swivel = Link(side+'_wrist_roll_joint', elbow, (0, 0, -107), Z, (-pi, pi))
-    swivel.node['rotation'] = [0, 0, sign * sin(radians(15)), cos(radians(15))]
+    # Face the gripper openings forward and mirror the moving jaws.
+    swivel.node['rotation'] = [0, 0, sign * sqrt(.5), sqrt(.5)]
     swivel.disc(BLACK, (0, 0, 0), 33, 6)
     swivel.skin(SHELL, (0, 0, 0), [(-63, 25, 22), (-49, 29, 24), (-13, 36, 35),
                                    (-5, 36, 35), (-2, 32, 32)], power=2.3)
     wrist = Link(side+'_wrist_pitch_joint', swivel, (0, 0, -65), Y, (-1.2, 1.2))
-    wrist.hub((0, 0, 0), sign, 24, 53)
-    wrist.pad(SHELL, (0, 0, -21), (66, 52, 36), 12, 2.3)
-    # Curved opposing jaws with flat rubber pads on their inner faces.
-    jaw = Link(side+'_gripper_joint', wrist, (25, 0, -27), Y, (0, .42))
-    for link, direction, origin in [(wrist, -1, (-25, 0, -27)), (jaw, 1, (0, 0, 0))]:
+    # Offset the shoulder cant so the two jaws hang vertically at rest.
+    wrist.node['rotation'] = [0, sin(radians(4)), 0, cos(radians(4))]
+    wrist.disc(JOINT, (0, 0, 0), 20, 18, bevel=4)
+    wrist.disc(SHELL, (0, 0, -8), 26, 21, bevel=5, segments=32)
+    wrist.skin(SHELL, (0, 0, 0), [
+        (-42, 16, 10), (-39, 26, 16), (-34, 31, 19), (-28, 30, 20),
+        (-23, 26, 20), (-18, 20, 18), (-16, 15, 15)], segments=32)
+
+    # The outer jaw pivots towards the fixed inner jaw. Leave a clear
+    # opening between the recessed rubber strips at zero rotation.
+    jaw = Link(side+'_gripper_joint', wrist, (24, 0, -34), Y, (0, .42))
+    for link, direction, origin in [(wrist, -1, (-24, 0, -34)), (jaw, 1, (0, 0, 0))]:
         link.skin(SHELL, origin, [
-            (-81, 5, 12, -direction*5, 0), (-75, 10, 19), (-55, 14, 24, direction*6, 0),
-            (-34, 16, 26, direction*6, 0), (-18, 16, 26, direction*3, 0),
-            (-6, 14, 24), (4, 9, 21)], power=2.35)
-        link.pad(BLACK, (origin[0]-direction*11, 0, origin[2]-49), (12, 43, 60), 5, 2.8)
-    jaw.disc(RUBBER, (0, sign*23, 0), 8, 5, Y, 2)
-    jaw.disc(EDGE, (0, sign*26, 0), 3, 2, Y)
+            (-65, 3, 5), (-63, 7, 10), (-59, 9, 13), (-50, 11, 16, direction, 0),
+            (-34, 12, 18, direction*2, 0), (-20, 12, 18, direction*2, 0),
+            (-10, 12, 18, direction, 0), (0, 12, 17, -direction*2, 0),
+            (8, 11, 14, -direction*5, 0), (13, 8, 10, -direction*8, 0),
+            (15, 4, 6, -direction*10, 0)], power=2.2, segments=32)
+        link.pad(BLACK, (origin[0]-direction*9, 0, origin[2]-36), (6, 30, 48), 2.8, 3)
 
 
 def build_head(torso):
@@ -223,10 +231,6 @@ def build_head(torso):
                                     (GLASS, 62.5, 8, 1.5)]:
             head.disc(colour, (x, s*44, eye_z), r, depth, X, 1, 40)
         head.disc(SHELL, (63.5, s*44-3, eye_z+4), 2.4, .8, X, .3)
-        head.disc(RIM, (8, s*104, eye_z), 21, 12, Y, 3, 40)
-        head.disc(SHELL, (8, s*110, eye_z), 18, 4, Y, 1.8, 40)
-        for i in range(-2, 3):
-            head.pad(RUBBER, (8+i*4.5, s*112, eye_z), (2, 1.6, 22-3*i*i), .7, axis=Y, segments=12)
 
 
 def chest_badge(torso):

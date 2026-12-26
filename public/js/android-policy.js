@@ -1,5 +1,5 @@
 import { getMujoco, H1Actor, H1_DECIMATION, PolicySimulation } from './policy.js?v=74bb2d43e9aa';
-import { loadWeights } from './robot.js?v=3def0820989d';
+import { loadWeights } from './robot.js?v=343890e5a851';
 
 // Under gravity a motion with length scale L takes sqrt(L) times as long.
 // Torque scales with mass * length. The actor still sees H1 units and timing.
@@ -14,26 +14,36 @@ const FADE_TICKS = 28;
 const MAX_ROLL_CORRECTION = 0.09; // Radians per hip.
 const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
 
-export async function createAndroidPolicy() {
+export async function createAndroidPolicy({ physicalArms = true } = {}) {
+  const dynamics = physicalArms ? '../assets/android/dynamics.xml?v=7e2f96c6734d'
+    : '../assets/android/dynamics-rigid.xml?v=4973265531de';
   const [mj, weights, response] = await Promise.all([
-    getMujoco(), loadWeights(), fetch(new URL('../assets/android/dynamics.xml?v=4973265531de', import.meta.url)),
+    getMujoco(), loadWeights(), fetch(new URL(dynamics, import.meta.url)),
   ]);
   if (!response.ok) throw new Error(`Android A1 dynamics request returned HTTP ${response.status}.`);
-  return new AndroidWalking(mj, await response.text(), new H1Actor(weights));
+  return new AndroidWalking(mj, await response.text(), new H1Actor(weights), physicalArms);
 }
 
 class AndroidWalking extends PolicySimulation {
-  constructor(mj, xml, actor) {
+  constructor(mj, xml, actor, physicalArms) {
     super(mj, new mj.MjVFS(), xml, actor);
     this.timestep = STEP / SUBSTEPS;
+    this.physicalArms = physicalArms;
     this.joints = ['left', 'right'].flatMap(side =>
       ['hip_yaw', 'hip_roll', 'hip_pitch', 'knee', 'ankle_pitch'].map(joint => `${side}_${joint}_joint`));
+    if (physicalArms) {
+      this.joints.push('left_shoulder_pitch_joint', 'left_elbow_pitch_joint',
+        'right_shoulder_pitch_joint', 'right_elbow_pitch_joint');
+    }
+    this.leftPitch = 7 + this.joints.indexOf('left_hip_pitch_joint');
+    this.rightPitch = 7 + this.joints.indexOf('right_hip_pitch_joint');
     this.leftRoll = this.joints.indexOf('left_hip_roll_joint');
     this.rightRoll = this.joints.indexOf('right_hip_roll_joint');
   }
 
   matchesModel(model) {
-    if (!super.matchesModel(model)) return false;
+    const count = this.joints.length;
+    if (model.nq !== 7 + count || model.nv !== 6 + count || model.nu !== count) return false;
     return this.joints.every((name, i) => {
       const id = this.mj.mj_name2id(model, this.mj.mjtObj.mjOBJ_JOINT.value, name);
       return id === i + 1 && model.actuator_trnid[2 * i] === id;
@@ -52,6 +62,7 @@ class AndroidWalking extends PolicySimulation {
     this.x = spawn[0];
     this.y = -spawn[2];
     this.heading = 0;
+    if (!this.physicalArms) this.armSwing = 0;
     this.speed = 0;
     this.turn = 0;
     this.commanded = false;
@@ -120,5 +131,31 @@ class AndroidWalking extends PolicySimulation {
         this.target[this.rightRoll] -= correction;
       }
     }
+
+    this.updateArms(forward);
+  }
+
+  updateArms(forward) {
+    const q = this.data.qpos;
+    // With equal leg links, the hip-to-ankle direction bisects the knee bend.
+    // Follow the measured stride, including when walking backwards.
+    const left = q[this.leftPitch] + 0.5 * q[this.leftPitch + 1];
+    const right = q[this.rightPitch] + 0.5 * q[this.rightPitch + 1];
+    const effort = Math.min(1, Math.abs(forward) / 0.25);
+    const swing = clamp(0.46 * (right - left), 0.16) * effort;
+    if (!this.physicalArms) {
+      this.armSwing += (swing - this.armSwing) * (1 - Math.exp(-24 * STEP));
+      return;
+    }
+    // PW1 owns the first ten controls. The remaining four are position
+    // targets in radians. MuJoCo applies bounded PD torque every substep.
+    // Flex the elbow a little more as that arm swings forward.
+    const ctrl = this.data.ctrl;
+    const start = this.target.length;
+    const flex = -0.04 * effort;
+    ctrl[start] = swing;
+    ctrl[start + 1] = flex + 0.25 * swing;
+    ctrl[start + 2] = -swing;
+    ctrl[start + 3] = flex - 0.25 * swing;
   }
 }

@@ -378,13 +378,17 @@ export class ImportedHumanoidRig {
     });
   }
 
-  applyPolicy(qpos, joints) {
+  applyPolicy(qpos, joints, armSwing) {
     this.policyActive = true;
     this.policyPosition.set(qpos[0], qpos[2], -qpos[1]);
     this.space.quaternion.set(qpos[4], qpos[6], -qpos[5], qpos[3]).multiply(this.policyHeading);
     this.space.position.copy(this.policyOrigin).applyQuaternion(this.space.quaternion)
       .multiplyScalar(-1).add(this.policyPosition);
     joints.forEach((name, index) => this.pose(this.joints.get(name), qpos[7 + index]));
+    if (this.isAndroid && armSwing !== undefined) {
+      this.pose(this.legs[0].shoulder, armSwing);
+      this.pose(this.legs[1].shoulder, -armSwing);
+    }
   }
 
   get position() {

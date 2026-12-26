@@ -1,10 +1,7 @@
 <mujoco model="Android A1">
-  <!-- The torso, arms, neck and grippers form a single rigid mass for walking.
-       Joint frames and inertias adapted from the Unitree H1 (see ../h1/LICENSE).
+  <!-- Leg joint frames and inertias adapted from the Unitree H1 (see ../h1/LICENSE).
        Relative mass 22.7/51.649896. The 215 mm thigh and shin links scale
        their transverse inertias by (215/200)² from the half-size H1 basis.
-       The shorter, narrower upper assembly uses an estimated 79 mm COM
-       height above the pelvis and 85% of the previous principal inertias.
        Each shoe uses a 170 × 80 mm contact box, 80 mm below the ankle axis.
        The estimated foot COM follows 70% of the 45 mm increase in ankle height. -->
   <compiler angle="radian"/>
@@ -18,13 +15,15 @@
   </default>
   <worldbody>
     <body name="pelvis" pos="0 0 0.5971" childclass="robot">
-      <inertial pos="0.0048747 0.000837125 0.079" quat="0.999936 -0.00259707 -0.0109997 -7.79805e-05" mass="13.11768" diaginertia="0.12403276 0.08972591 0.05024088"/>
+      <!-- Subtract both arms from the original 13.11768 kg assembly using
+           the parallel axis theorem. At zero pitch offsets its combined COM
+           remains (.0048747, .000837125, .079) with the original inertia. -->
+      <inertial pos=".003993878 .000921416 .073666239" mass="11.91768"
+                fullinertia=".0661498785 .0670530643 .012902562 -.000008549 -.0006361457 -.0002637384"/>
       <freejoint/>
       <geom type="box" pos="0 0 -0.022" size=".065 .10 .055"/>
       <geom type="capsule" fromto="0 0 .10 0 0 .25" size=".09"/>
       <geom type="box" pos="-.015 0 .419" size=".080 .11 .054"/>
-      <geom type="capsule" fromto="0 0.148 0.303 .07 0.2 -.125" size=".04"/>
-      <geom type="capsule" fromto="0 -0.148 0.303 .07 -0.2 -.125" size=".04"/>
       <body name="left_hip_yaw_link" pos="0 0.04375 -0.0871">
         <inertial pos="-0.024615 5e-05 0.0036" quat="0.69699 0.219193 0.233287 0.641667" mass="0.9862324" diaginertia="0.0003345609 0.0003262005 0.0002078834"/>
         <joint name="left_hip_yaw_joint" axis="0 0 1" range="-0.43 0.43" actuatorfrcrange="-44 44"/>
@@ -71,6 +70,29 @@
           </body>
         </body>
       </body>
+      <!-- Keep the ten trained leg axes first. Match the rig's 8° outward
+           cant and 18° elbow bend at zero. Estimate inertia as cylinders
+           (198 x 80 mm upper, 255 x 64 mm lower including wrist and gripper). -->
+      <body name="left_shoulder_pitch_link" pos="0 .118 .303">
+        <inertial pos="0 .042386406 -.088133858" euler=".13962634 0 0" mass=".37" diaginertia=".00135679 .00135679 .000296"/>
+        <joint name="left_shoulder_pitch_joint" axis="0 1 0" range="-2.8 1.5"/>
+        <geom type="capsule" fromto="0 .03 0 0 .057556274 -.196073078" size=".04"/>
+        <body name="left_elbow_pitch_link" pos="0 .057556274 -.196073078" euler=".13962634 -.314159265 0">
+          <inertial pos="0 0 -.115" mass=".23" diaginertia=".0013051925 .0013051925 .00011776"/>
+          <joint name="left_elbow_pitch_joint" axis="0 1 0" range="-2.25 .24"/>
+          <geom type="capsule" fromto="0 0 0 0 0 -.237" size=".034"/>
+        </body>
+      </body>
+      <body name="right_shoulder_pitch_link" pos="0 -.118 .303">
+        <inertial pos="0 -.042386406 -.088133858" euler="-.13962634 0 0" mass=".37" diaginertia=".00135679 .00135679 .000296"/>
+        <joint name="right_shoulder_pitch_joint" axis="0 1 0" range="-2.8 1.5"/>
+        <geom type="capsule" fromto="0 -.03 0 0 -.057556274 -.196073078" size=".04"/>
+        <body name="right_elbow_pitch_link" pos="0 -.057556274 -.196073078" euler="-.13962634 -.314159265 0">
+          <inertial pos="0 0 -.115" mass=".23" diaginertia=".0013051925 .0013051925 .00011776"/>
+          <joint name="right_elbow_pitch_joint" axis="0 1 0" range="-2.25 .24"/>
+          <geom type="capsule" fromto="0 0 0 0 0 -.237" size=".034"/>
+        </body>
+      </body>
     </body>
   </worldbody>
   <actuator>
@@ -84,5 +106,9 @@
     <motor joint="right_hip_pitch_joint"/>
     <motor joint="right_knee_joint"/>
     <motor joint="right_ankle_pitch_joint"/>
+    <position joint="left_shoulder_pitch_joint" kp="60" kv="2.2" forcerange="-6 6"/>
+    <position joint="left_elbow_pitch_joint" kp="20" kv=".65" forcerange="-3 3"/>
+    <position joint="right_shoulder_pitch_joint" kp="60" kv="2.2" forcerange="-6 6"/>
+    <position joint="right_elbow_pitch_joint" kp="20" kv=".65" forcerange="-3 3"/>
   </actuator>
 </mujoco>

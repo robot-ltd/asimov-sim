@@ -3,7 +3,8 @@
 <link rel="icon" href="../public/assets/favicon-32.png">
 <title>Android A1 and Android PW1 walking checks</title>
 <!-- Serve the repository root with python3 -m http.server 8001 --bind 127.0.0.1
-     and open http://127.0.0.1:8001/tools/test_android.html in a browser. -->
+     and open http://127.0.0.1:8001/tools/test_android.html in a browser.
+     Add ?arms=visual to run the same course with the rigid-body fallback. -->
 <script type="importmap">{"imports":{"three":"../public/vendor/three/three.module.min.js"}}</script>
 <pre>Testing Android A1 with Android PW1 in MuJoCo…</pre>
 <script type="module">
@@ -18,16 +19,20 @@ function check(ok, description) {
   if (!ok) throw new Error(description);
 }
 
+const physicalArms = new URLSearchParams(location.search).get('arms') !== 'visual';
 const [policy, glb] = await Promise.all([
-  createAndroidPolicy(),
+  createAndroidPolicy({ physicalArms }),
   new GLTFLoader().loadAsync('../public/assets/android/model.glb'),
 ]);
 const rig = ImportedHumanoidRig.fromGLB(glb.scene);
 check(rig.name === 'Android A1', 'The GLB imports as Android A1.');
 const floor = { boxes: [], spawn: [0, 0, 0] };
 policy.load(floor, { obstacleCount: 2, capsule: rig.capsule });
-check(rig.joints.size === 27 && policy.joints.every(name => rig.joints.has(name)),
-  'The 27-joint visual rig contains all 10 walking joints.');
+check(rig.joints.size === 27 && policy.joints.length === (physicalArms ? 14 : 10)
+  && policy.joints.every(name => rig.joints.has(name)),
+  `The 27-joint visual rig contains all ${policy.joints.length} simulated joints.`);
+check(policy.observation.length === 41 && policy.actor.action.length === 10,
+  'PW1 retains its original 41 observations and 10 leg outputs.');
 check([...rig.joints.values()].every(({ min, max }) =>
   Number.isFinite(min) && Number.isFinite(max) && min <= 0 && max >= 0 && min < max),
   'All profile sliders have a finite range and a neutral pose.');
@@ -36,6 +41,27 @@ check(Math.abs(bounds.min.y) < 1e-5 && Math.abs(bounds.max.y - 1.07) < 1e-5,
   'Android A1 stands 1.07 m tall with its feet on the floor.');
 check(Math.abs(policy.model.body_mass.reduce((sum, mass) => sum + mass, 0) - 22.7) < .001,
   'The reduced walking model weighs 22.7 kg.');
+if (physicalArms) {
+  const rigid = await createAndroidPolicy({ physicalArms: false });
+  rigid.load(floor);
+  // MuJoCo stores the subtree COM and composite inertia by body. The
+  // pelvis (body 1) is the root of the robot, separate from the floor.
+  const same = (field, offset, count) => policy.data[field].slice(offset, offset + count)
+    .every((value, i) => Math.abs(value - rigid.data[field][offset + i]) < 1e-6);
+  check(same('subtree_com', 3, 3) && same('crb', 10, 6),
+    'Neutral centre of mass and inertia match the rigid-arm model.');
+  rigid.discard(floor);
+  rigid.vfs.delete();
+
+  // Saturate the four drives, then check that reset releases them.
+  policy.data.ctrl.set([1, -1, -1, 1], 10);
+  policy.mj.mj_forward(policy.model, policy.data);
+  check([6, -3, -6, 3].every((limit, i) => policy.data.actuator_force[10 + i] === limit),
+    'Shoulder and elbow torque is limited to 6 and 3 N·m respectively.');
+  policy.reset(floor.spawn);
+  check(policy.data.ctrl.slice(10).every(x => x === 0) && policy.data.qpos.slice(17).every(x => x === 0),
+    'Reset clears all four arm targets and angles.');
+}
 check(Math.abs(rig.joints.get('neck_yaw_joint').node.position.z - .287) < 1e-6,
   'The waist and neck pivots are 287 mm apart.');
 check(rig.legs.every(({ knee, ankle }) => [knee, ankle].every(({ node }) => {
@@ -58,6 +84,21 @@ rig.applyPolicy(policy.data.qpos, policy.joints);
 check(rig.legs.every(({ ankle }) => Math.abs(ankle.node.getWorldPosition(new Vector3()).y - .080) < 1e-6),
   'Both soles start on the floor in the bent-knee walking pose.');
 
+// A wrist is downstream of both servos. Its position tests the shoulder and
+// elbow transforms together, including the fixed outward cant of each arm.
+function checkWrists() {
+  const { mj, model, data } = policy;
+  mj.mj_forward(model, data);
+  for (const side of ['left', 'right']) {
+    const id = mj.mj_name2id(model, mj.mjtObj.mjOBJ_BODY.value, side + '_elbow_pitch_link');
+    const wrist = rig.joints.get(side + '_wrist_roll_joint').node;
+    const axis = i => data.xpos[3 * id + i] + wrist.position.z * data.xmat[9 * id + 3 * i + 2];
+    const expected = new Vector3(axis(0), axis(2), -axis(1));
+    check(wrist.getWorldPosition(new Vector3()).distanceTo(expected) < 1e-5,
+      `The ${side} wrist follows the simulated arm.`);
+  }
+}
+
 // Transform all four corners of the contact box into the scene.
 const corners = [-.060, .110].flatMap(x => [-.040, .040].map(y => new Vector3(x, y, -.080)));
 const point = new Vector3();
@@ -71,6 +112,11 @@ function run(name, forward, turn, ticks = 500, settle = 50) {
   const idle = !forward && !turn;
   let standingX, standingY, standingYaw;
   let drift = 0, rotation = 0;
+  let minSwing = Infinity, maxSwing = -Infinity, oppositionError = 0;
+  const elbowFlex = [0, 0];
+  let maxTilt = 0, matchedStride = 0, strideSamples = 0;
+  let contactTravel = 0, contactSamples = 0;
+  const previousCorners = rig.legs.map(() => corners.map(() => new Vector3(0, Infinity, 0)));
   const peak = [0, 0];
   const low = [Infinity, Infinity];
   const soles = [new Vector3(), new Vector3()];
@@ -79,7 +125,7 @@ function run(name, forward, turn, ticks = 500, settle = 50) {
   for (let tick = 0; tick < ticks; tick++) {
     const sign = name === 'Reversals' && Math.floor(tick / 60) % 2 ? -1 : 1;
     policy.step({ forward: sign * forward, turn: sign * turn });
-    rig.applyPolicy(q, policy.joints);
+    rig.applyPolicy(q, policy.joints, policy.armSwing);
     if (policy.fallen || !q.every(Number.isFinite)) check(false, name + ' fell on tick ' + tick);
     if (!(Math.abs(policy.data.time - start - (tick + 1) * .02) < 1e-6)) {
       check(false, name + ' did not advance physics by 20 ms on tick ' + tick);
@@ -92,9 +138,22 @@ function run(name, forward, turn, ticks = 500, settle = 50) {
       drift = Math.max(drift, Math.hypot(q[0] - standingX, q[1] - standingY));
       rotation = Math.max(rotation, Math.abs(heading - standingYaw));
     }
+    maxTilt = Math.max(maxTilt, 2 * Math.asin(Math.hypot(q[4], q[5])));
     rig.legs.forEach(({ ankle }, side) => {
       ankle.node.updateWorldMatrix(true, false);
-      const height = Math.min(...corners.map(v => point.copy(v).applyMatrix4(ankle.node.matrixWorld).y));
+      let height = Infinity;
+      corners.forEach((corner, i) => {
+        point.copy(corner).applyMatrix4(ankle.node.matrixWorld);
+        height = Math.min(height, point.y);
+        // Compare the same loaded corner on successive samples. A toe pivot
+        // moves the centre of the shoe even if the toe stays planted.
+        const prev = previousCorners[side][i];
+        if (point.y <= 0 && prev.y <= 0) {
+          contactTravel += Math.hypot(point.x - prev.x, point.z - prev.z);
+          contactSamples++;
+        }
+        prev.copy(point);
+      });
       peak[side] = Math.max(peak[side], height);
       low[side] = Math.min(low[side], height);
       const sole = soles[side].set(.025, 0, -.080).applyMatrix4(ankle.node.matrixWorld);
@@ -103,10 +162,36 @@ function run(name, forward, turn, ticks = 500, settle = 50) {
         maxSlip = Math.max(maxSlip, Math.hypot(sole.x - planted[side].x, sole.z - planted[side].z));
       }
     });
+    const [leftArm, rightArm] = rig.legs.map(({ shoulder }) =>
+      2 * Math.asin(shoulder.node.quaternion.y));
+    minSwing = Math.min(minSwing, leftArm);
+    maxSwing = Math.max(maxSwing, leftArm);
+    oppositionError = Math.max(oppositionError, Math.abs(leftArm + rightArm));
+    if (physicalArms) {
+      elbowFlex[0] = Math.max(elbowFlex[0], -q[18]);
+      elbowFlex[1] = Math.max(elbowFlex[1], -q[20]);
+    }
+    const stride = q[policy.rightPitch] + .5 * q[policy.rightPitch + 1]
+      - q[policy.leftPitch] - .5 * q[policy.leftPitch + 1];
+    if (Math.abs(stride) > .15) {
+      strideSamples++;
+      if (stride * leftArm > 0) matchedStride++;
+    }
     // Project onto the robot's left axis so stride length cannot hide a narrow step.
     const [left, right] = soles;
     const spacing = (right.x - left.x) * Math.sin(heading) + (right.z - left.z) * Math.cos(heading);
     minSpacing = Math.min(minSpacing, spacing);
+  }
+  if (forward && !turn) {
+    check(minSwing < -.04 && maxSwing > .04 && oppositionError < (physicalArms ? .025 : 1e-6) &&
+      Math.max(-minSwing, maxSwing) <= (physicalArms ? .18 : .161) && matchedStride / strideSamples > .8,
+      name + ' · opposite shoulder swing ' + minSwing.toFixed(3) + ' to ' + maxSwing.toFixed(3) + ' rad');
+    if (physicalArms) check(elbowFlex.every(angle => angle > .03 && angle < .13),
+      name + ' · both elbows flex with the stride.');
+  } else if (!forward) {
+    // Articulated arms can deflect slightly under gravity and turning forces.
+    check(Math.max(-minSwing, maxSwing) < (physicalArms ? .01 : .001),
+      name + ' · arms stay near neutral.');
   }
   const duration = ticks * .02;
   const dx = q[0] - x, dy = q[1] - y;
@@ -122,6 +207,9 @@ function run(name, forward, turn, ticks = 500, settle = 50) {
       (1000 * drift).toFixed(1) + ' mm drift, ' + rotation.toFixed(3) + ' rad rotation');
     check(maxSlip < .003, name + ' · max planted foot slip ' + (1000 * maxSlip).toFixed(1) + ' mm');
   } else {
+    const meanSlip = contactTravel / contactSamples;
+    check(meanSlip < .0005 && maxTilt < .2, name + ' · mean contact slip ' +
+      (1000 * meanSlip).toFixed(3) + ' mm per 20 ms, peak tilt ' + (180 * maxTilt / Math.PI).toFixed(1) + '°');
     check(peak.every((height, side) => height > .008 && Math.abs(low[side]) < .01),
       name + ' · both feet lift and land.');
     if (!turn) check(minSpacing > .12,
@@ -137,6 +225,7 @@ for (const [name, forward, turn] of [
 ]) {
   policy.reset(floor.spawn);
   run(name, forward, turn);
+  if (physicalArms && name === 'Forward') checkWrists();
 }
 
 // Keep the same simulation running. Allow two seconds to settle after release.
