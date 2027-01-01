@@ -1,0 +1,146 @@
+.article-intro h1 { text-wrap: balance; }
+.article-intro .blog-note {
+  width: fit-content;
+  margin-bottom: 18px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.article-content p { overflow-wrap: anywhere; }
+.article-content .physics-equation {
+  padding: 15px 6px;
+  background: var(--panel);
+  border-block: 1px solid var(--border);
+  color: var(--accent);
+  font: clamp(.91rem, 3.1vw, 1.25rem)/1.6 var(--mono);
+  text-align: center;
+}
+.physics-rates caption {
+  text-align: left;
+  font: 600 1rem/1.5 var(--sans);
+}
+.physics-rates td { white-space: nowrap; }
+.article-content .test-sequence { margin: 18px 0; }
+.test-sequence li::marker { color: var(--accent); }
+.trace-method {
+  margin: 16px 0 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.trace-method summary { cursor: pointer; font-weight: 600; }
+.trace-method p { margin-top: 12px; font-size: .94rem; }
+
+/* Both views use the same camera. Clip the top layer without resizing it. */
+.lab-figure { margin-top: 0; }
+.lab-view {
+  --split: 50%;
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #1b2221;
+}
+.lab-view img { border: 0; border-radius: 0; }
+.lab-boxes {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 calc(100% - var(--split)) 0 0);
+}
+.lab-divider {
+  position: absolute;
+  inset: 0 auto 0 var(--split);
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--ink);
+  box-shadow: 0 0 6px #0006;
+}
+.lab-divider::after {
+  content: "↔";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--bg);
+  background: var(--ink);
+  font: 1.5rem/1 system-ui, sans-serif;
+  box-shadow: 0 1px 10px #0005;
+}
+.lab-view input[type="range"] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.lab-view:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.lab-view:has(:focus-visible) .lab-divider::after { background: var(--accent); }
+
+/* The graph shares a fixed force scale across all sample offsets. */
+.force-panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: clamp(14px, 3vw, 26px);
+  background: var(--panel);
+  font: .8rem/1.4 var(--mono);
+  color: var(--muted);
+}
+.force-heading, .force-legend, .offset-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+.force-heading strong { color: var(--ink); font: 600 1.15rem/1.3 var(--sans); }
+.force-legend { justify-content: flex-start; gap: 6px 24px; margin-top: 12px; }
+.force-legend span:first-child { color: var(--accent); }
+.force-legend span:last-child, .force-legend output { color: var(--green); }
+.force-legend b, .force-legend output { font: 600 .95rem/1.4 var(--mono); }
+.force-legend span::before {
+  display: inline-block;
+  width: 15px;
+  height: 3px;
+  margin-right: 6px;
+  background: currentColor;
+  vertical-align: middle;
+  content: "";
+}
+.force-legend span:last-child::before { width: 8px; height: 8px; border-radius: 50%; }
+.force-plot {
+  position: relative;
+  margin: 24px 12px 32px 36px;
+  height: clamp(165px, 25vw, 260px);
+}
+.force-plot svg { width: 100%; height: 100%; overflow: visible; }
+.force-plot svg > * { vector-effect: non-scaling-stroke; }
+.force-plot path { stroke: #484a40; stroke-width: 1; }
+#force-trace { stroke: var(--accent); stroke-width: 2.5; }
+#sample-trace { stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 4 5; }
+#sample-dots { stroke: var(--green); stroke-width: 9; }
+.force-scale, .force-times { position: absolute; display: flex; justify-content: space-between; }
+.force-scale { right: calc(100% + 9px); top: 0; bottom: 0; flex-direction: column; }
+.force-times { left: 0; right: 0; top: calc(100% + 8px); }
+.force-times span { width: 0; display: grid; justify-content: center; }
+.force-scale span { line-height: 0; text-align: right; }
+.time-unit { text-align: center; }
+.offset-label {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  color: var(--ink);
+}
+.offset-label output { color: var(--green); font-size: inherit; }
+#sample-offset { height: 32px; accent-color: var(--green); }
+@media (max-width: 460px) {
+  .force-panel, .force-legend b, .force-legend output { font-size: .72rem; }
+  .force-legend { column-gap: 12px; }
+  .force-plot { margin-inline: 28px 10px; }
+  .physics-rates { font-size: .72rem; }
+}

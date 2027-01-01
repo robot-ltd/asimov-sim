@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181916">
+  <meta name="description" content="Compare the simulation physics of Asimov Sim and NVIDIA Isaac Sim. Explore collision geometry, MuJoCo and PhysX solvers, joint torques and a measured 700 Hz footfall.">
+  <title>The physics of Asimov Sim and NVIDIA Isaac Sim · Asimov Sim</title>
+  <link rel="canonical" href="https://asimovsim.com/blog/asimov-sim-vs-isaac-sim/">
+  <link rel="icon" href="../../assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../../assets/mark.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="../../styles.css?v=44d1a351c00d">
+  <link rel="stylesheet" href="../blog.css?v=636cc27d3afa">
+  <link rel="stylesheet" href="physics.css?v=be025977c23b">
+  <script src="physics.js?v=021588ec56b3" defer></script>
+</head>
+<body class="blog-page">
+  <header class="topbar">
+    <a class="brand" href="../../"><img class="brand-wordmark" src="../../assets/asimov-sim-wordmark.svg" alt="Asimov Sim home" width="260" height="19"></a>
+    <nav class="top-actions" aria-label="Main">
+      <a class="nav-link" href="../../">Simulator</a>
+      <a class="nav-link" href="../" aria-current="location">Blog</a>
+      <a class="github-link" href="https://github.com/robot-ltd/asimov-sim" aria-label="Asimov Sim on GitHub">
+        <img src="../../assets/github-mark.svg" width="16" height="16" alt=""><span>GitHub</span>
+      </a>
+    </nav>
+  </header>
+
+  <main class="blog-shell">
+    <article class="blog-article">
+      <header class="article-intro">
+        <a class="back-link" href="../"><span aria-hidden="true">←</span> All posts</a>
+        <time datetime="2027-01-01">1 January 2027</time>
+        <h1>The physics of Asimov&nbsp;Sim and NVIDIA Isaac&nbsp;Sim</h1>
+        <p class="blog-note" role="note">Asimov Sim is an independent project by <strong>ROBOT&nbsp;LTD</strong> and is not affiliated with or endorsed by <strong>NVIDIA</strong>.</p>
+        <p class="blog-deck">The coffee table in Asimov Sim’s Residential Lab has four legs. A robot can’t trip over any of them. Would it stumble in Isaac Sim? Follow a footstep from the shape of the table to the forces under the robot’s feet.</p>
+      </header>
+
+      <div class="article-layout">
+        <nav class="article-toc" aria-label="In this post">
+          <h2>In this post</h2>
+          <a href="#geometry">Collision geometry</a>
+          <a href="#motion">Two ways to move</a>
+          <a href="#timing">Time steps</a>
+          <a href="#torque">Joint torques</a>
+          <a href="#contact">Grip and slip</a>
+          <a href="#solvers">Contact solvers</a>
+          <a href="#footfall">A measured footfall</a>
+          <a href="#robots">Robot collisions</a>
+          <a href="#comparison">Matching the physics</a>
+        </nav>
+        <div class="article-content">
+          <section id="geometry">
+            <figure class="technical-figure lab-figure">
+              <div class="lab-view">
+                <img src="room.webp?v=cd94ee2916e3" width="1440" height="960" fetchpriority="high" alt="Furnished Residential Lab with a wooden coffee table on the rug beside the sofa">
+                <img class="lab-boxes" src="collision.webp?v=52d992605931" width="1440" height="960" fetchpriority="high" alt="The same room drawn as 47 solid boxes. The orange tabletop is suspended above a bare floor.">
+                <span class="lab-divider" aria-hidden="true"></span>
+                <input type="range" id="lab-split" min="0" max="100" value="50" aria-label="Percentage of the room shown as collision boxes" hidden>
+              </div>
+              <figcaption><label for="lab-split">Move the divider</label> to compare the collision boxes on the left with the furnished room on the right. The orange box beside the sofa is the entire coffee table in the physics model.</figcaption>
+            </figure>
+            <h2>What can a robot actually hit?</h2>
+            <p>The <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/lounge.js#L142-L171">coffee table</a> contributes one static box to the <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/environment.js#L152-L201">Residential Lab’s 47 colliders</a>. Its centre is 390 mm above the floor and it’s 100 mm thick. A foot passing below 340 mm can sweep through a visible table leg without meeting resistance. A shin crossing the same patch of floor at 400 mm can hit the edge. The books, cup and rug contribute no contacts.</p>
+            <p>Both Asimov Sim physics engines start with the same list of boxes. Each entry gives a centre and three full lengths in metres. The scene uses Y as the vertical axis. The <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/policy.js#L103-L125">MuJoCo loader</a> rotates this into a Z-up frame, mapping <code>(x, y, z)</code> to <code>(x, −z, y)</code>. It also converts lengths to half-extents. The tabletop arrives at <code>(−1.97, −2.00, 0.39)</code> with half-extents <code>(0.34, 0.605, 0.05)</code>. Its upper face is still 440 mm above the floor.</p>
+            <p>In <a href="https://docs.isaacsim.omniverse.nvidia.com/6.3.0/physics/simulation_fundamentals.html">Isaac Sim</a>, a USD scene can give the tabletop and legs separate collision shapes, use a convex hull or decompose a mesh into convex parts. A single hull around the whole table can fill in the space underneath. Adding four narrow leg colliders leaves that space open. All three choices give different answers to the same foot sweep.</p>
+            <p>This matters when moving a room between simulators. Asimov Sim’s <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/tools/usd_to_asimov.py#L10-L51">USD converter</a> takes enabled static colliders and computes world-aligned boxes. Rotate a 1.00 × 0.10 m wall panel by 45° in plan and its bounding box becomes a 0.778 m square. Its footprint grows from 0.10 to 0.605 m². That can close a doorway before either solver runs.</p>
+            <p class="blog-note">This comparison uses <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/THIRD-PARTY.txt#L23-L34">Asimov Sim revision 84203a2</a> and the <a href="https://docs.isaacsim.omniverse.nvidia.com/6.3.0/physics/newton_physics.html">default PhysX backend in Isaac Sim 6.3</a>. Isaac Sim also offers a separate Newton backend. All force measurements here come from Asimov Sim.</p>
+          </section>
+
+          <section id="motion">
+            <h2>What moves the robot?</h2>
+            <p>Set the forward speed to 0.5 m/s. In <strong>Animation</strong>, the <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/physy.js#L45-L56">PhysX 5.12 character controller</a> receives a request to move an upright capsule 10 mm horizontally every 20 ms. A wall can shorten that displacement or deflect it along the surface. The controller uses a 27 mm contact offset and a 140 mm step offset. The latter helps the capsule clear low obstacles even if the animated toes never lift that high.</p>
+            <p>A jump illustrates where the energy comes from. The <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/physy.js#L109-L134">movement code</a> sets upward speed to 3.6 m/s, subtracts gravity for one tick and requests <code>(3.6 − 9.81 × 0.02) × 0.02</code>, about 68 mm of rise. The capsule’s measured travel drives the gait. No knee motor has to deliver the take-off impulse.</p>
+            <p>In <strong>RL policy</strong> mode, 0.5 m/s becomes a velocity target. For Android A1, the controller adjusts joint targets and MuJoCo 4.1 advances a body free to translate and rotate. The robot needs an external horizontal force to accelerate its centre of mass. On an empty Test Floor that force comes from friction under the feet.</p>
+            <p>For a walking experiment, the closest Isaac Sim counterpart is a <a href="https://docs.omniverse.nvidia.com/kit/docs/omni_physics/latest/dev_guide/rigid_bodies_articulations/articulations.html">floating-base PhysX articulation</a>. It describes the root pose and joint coordinates, with the links connected by construction. Fixing the pelvis to the world changes the experiment completely. The support can then supply forces and moments that would otherwise have to come from the floor.</p>
+          </section>
+
+          <section id="timing">
+            <h2>How much happens in 20 milliseconds?</h2>
+            <p>Asimov Sim’s <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/main.js#L660-L681">frame loop</a> accumulates elapsed time and spends it in 20 ms ticks. A rendered frame can contain zero, one or several ticks. The loop accepts at most 100 ms from any frame, so a 250 ms stall contributes only 100 ms of simulated time. The simulation falls 150 ms behind the wall clock while the integration step stays the same.</p>
+            <table class="spec-table physics-rates">
+              <caption>Updates per second of simulated time</caption>
+              <thead><tr><th scope="col">Robot in policy mode</th><th scope="col">Physics</th><th scope="col">Leg targets</th><th scope="col">Steps per tick</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/android-policy.js#L111-L135">Android A1</a></th><td>700 Hz</td><td>70 Hz</td><td>14</td></tr>
+                <tr><th scope="row"><a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/policy.js#L199-L222">Unitree H1</a>, <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/velocity-policy.js#L159-L174">H2, R1</a></th><td>500 Hz</td><td>50 Hz</td><td>10</td></tr>
+                <tr><th scope="row"><a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/joint-walking.js#L103-L124">LimX Oli</a></th><td>1,000 Hz</td><td>100 Hz</td><td>20</td></tr>
+              </tbody>
+            </table>
+            <p>A1’s leg controller updates its targets every ten physics steps. Four steps remain after the first update in a tick. The counter carries them into the next tick, so the first five ticks contain 1, 1, 2, 1 and 2 target updates. Reset that counter every tick and a 70 Hz controller would run at 50 Hz. Joint torque still needs recalculating at every physics step.</p>
+            <p>Isaac Sim also separates <a href="https://docs.isaacsim.omniverse.nvidia.com/6.3.0/physics/simulation_fundamentals.html">scene time from rendering</a>. Its 60 steps/s fallback applies when a stage has no physics scene. To reproduce A1’s timing, set the scene to 700 steps/s, update leg targets every tenth step and arm targets every fourteenth. Raising the solver iteration count only gives the solver more work on each step. It introduces no extra opportunities for the controller to react.</p>
+          </section>
+
+          <section id="torque">
+            <h2>From a target angle to a joint torque</h2>
+            <p>A1’s <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/assets/android/dynamics.xml">walking model</a> has ten leg hinges and four arm hinges. The free pelvis adds three translations and a rotation represented by a four-component unit quaternion. That gives 21 position values and 20 independent velocities. Only 14 of those velocity coordinates have motors. The remaining six describe how the whole robot moves through space.</p>
+            <p>MuJoCo writes the <a href="https://mujoco.readthedocs.io/en/stable/computation/index.html#continuous-time">equations of motion</a> in those coordinates. The term τ groups together the actuator, passive and externally applied forces.</p>
+            <p class="physics-equation" aria-label="Mass matrix times acceleration, plus bias forces, equals applied forces plus the transposed constraint Jacobian times constraint forces">M(q) v̇ + c(q, v) = τ + Jᵀ f</p>
+            <p>The mass matrix <em>M</em> couples the links. The bias term <em>c</em> includes gravity and velocity-dependent effects. A row of the Jacobian <em>J</em> maps joint and base velocities to motion along a constraint direction, such as the closing speed between toe and floor. The transpose maps the resulting force back to the body. A toe pressing down ahead of the ankle produces both an upward reaction and a pitching moment.</p>
+            <p>For each leg motor, the <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/policy.js#L211-L222">feedback loop</a> requests <code>τ = K<sub>p</sub>(q<sub>target</sub> − q) − K<sub>d</sub>ω</code>. The <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/android-policy.js#L4-L13">A1 scaling</a> gives a knee stiffness of 47.25 N·m/rad and damping of 0.693 N·m·s/rad. At 0.10 rad of error, moving towards the target at 1 rad/s, the motor supplies about 4.03 N·m. The model limits knee actuator torque to ±66 N·m. An ankle reaches its limit at just ±8.8 N·m.</p>
+            <p>That ankle limit has a physical consequence. In a simplified static single-leg stance, a vertical reaction of 222.7 N acting 40 mm ahead of the ankle produces 8.91 N·m. That already exceeds the ankle motor’s limit, even though the toe extends 110 mm forward. The robot has to redistribute the load or change its motion. The full calculation also includes foot weight, horizontal force and angular acceleration.</p>
+            <p>Isaac Sim’s <a href="https://docs.isaacsim.omniverse.nvidia.com/6.3.0/robot_setup/ext_isaacsim_robot_setup_gain_tuner.html">PhysX joint drives</a> are implicit. The solver considers the drive and contact constraints together within a step. Here, A1’s leg servo samples the state and supplies a torque before each solve. To isolate the contact solver in Isaac Sim, disable the leg drives and feed in the same bounded efforts. Leaving a position drive active adds a second feedback loop.</p>
+            <p>There’s also a units trap. A1’s shoulder position actuator uses 60 N·m/rad. For a force drive authored directly in <a href="https://docs.omniverse.nvidia.com/kit/docs/omni_physics/latest/dev_guide/guides/gripper_tuning_example.html">USD’s degree units</a> on a metre–kilogram stage, the equivalent stiffness is <code>60 × π/180 ≈ 1.047 N·m/°</code>. Apply that conversion only at a degree-based interface. An <a href="https://docs.omniverse.nvidia.com/kit/docs/omni_physics/latest/dev_guide/guides/articulation_stability_guide.html">acceleration drive</a> also compensates for joint inertia, which changes what the gain means.</p>
+          </section>
+
+          <section id="contact">
+            <h2>Why a planted foot can still slip</h2>
+            <p>Each A1 sole contacts the floor through a <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/assets/android/dynamics.xml#L37-L46">170 × 80 × 26 mm box</a>. Its centre is 25 mm forward of the ankle axis and 67 mm below it. The lower face runs from 60 mm behind the ankle to 110 mm in front, at a depth of 80 mm. Pitch the foot slightly and the load can shift from a broad support area to a narrow edge.</p>
+            <p>At each contact, MuJoCo’s <a href="https://mujoco.readthedocs.io/en/stable/computation/index.html#contact"><code>condim=4</code></a> allows a normal force, two sliding friction forces and a torque resisting twist around the normal. A1 uses a sliding coefficient of 1.0 and a torsional coefficient of 0.03 m. The latter has units of length because it relates a torque to a normal force. The rolling coefficient in the file is inactive at this contact dimension.</p>
+            <p>The sole has higher <a href="https://mujoco.readthedocs.io/en/stable/modeling.html#contact-parameters">contact priority</a> than the floor. Its parameters therefore control this pair. Changing only the floor friction can leave A1’s grip unchanged. In Isaac Sim, the two PhysX materials have static and dynamic friction and a <a href="https://docs.isaacsim.omniverse.nvidia.com/6.3.0/physics/simulation_fundamentals.html#contacts-and-friction">combine rule</a>. A shoe value of 1.0 and a floor value of 0.4 give 0.7 under averaging or 0.4 under the minimum rule. Copying the shoe value alone leaves the traction test underspecified.</p>
+            <p>A1’s <a href="https://mujoco.readthedocs.io/en/stable/modeling.html#solver-parameters">contact response</a> uses <code>solref="0.010 1"</code>, a 10 ms time constant and a damping ratio of one. The first three <code>solimp</code> values raise the constraint impedance from 0.90 to 0.95 over 0.5 mm of violation. That width sets the transition in resistance. Penetration can exceed it under load.</p>
+            <p>In PhysX, the <a href="https://docs.isaacsim.omniverse.nvidia.com/6.3.0/physics/simulation_fundamentals.html#contact-and-rest-offset">contact offset</a> controls how early the engine starts generating contacts. The rest offset sets the separation the pair tends towards at rest. Both are distances. There’s no direct conversion from either to MuJoCo’s 10 ms recovery time.</p>
+          </section>
+
+          <section id="solvers">
+            <h2>How the solvers share a load</h2>
+            <p>Suppose A1 lands on one heel while the other foot is still on the ground. A force under the heel accelerates the pelvis, which changes the load on the other foot. Solving for each foot in isolation would miss that coupling. In MuJoCo’s <a href="https://mujoco.readthedocs.io/en/stable/computation/index.html#constraint-solver">constraint equations</a>, the matrix <code>A = J M⁻¹ Jᵀ</code> describes how a constraint force changes acceleration along every constraint direction. Off-diagonal entries capture effects like the heel loading the opposite leg.</p>
+            <p>In the walk below, MuJoCo’s <a href="https://mujoco.readthedocs.io/en/stable/computation/index.html#reduced-primal-problem">Newton solver</a> searches for accelerations that balance the free motion of the links against the cost of violating the constraints. Here “Newton” names a numerical method within MuJoCo. Isaac Sim’s optional Newton backend is a separate physics engine.</p>
+            <p>A1 uses a pyramidal friction cone with six edge directions per four-dimensional contact. It allows up to five extra NoSlip iterations to reduce residual frictional drift. These can’t create extra grip once the available friction is exhausted. <a href="https://mujoco.readthedocs.io/en/stable/computation/index.html#numerical-integration">Semi-implicit Euler integration</a> updates velocity first, then uses that velocity to advance the pose.</p>
+            <p>Isaac Sim’s PhysX backend offers <a href="https://docs.omniverse.nvidia.com/kit/docs/omni_physics/110.0/dev_guide/simulation_control/simulation_control.html">two Gauss–Seidel solvers</a>. Projected Gauss–Seidel (PGS) sweeps through the constraints repeatedly, updating velocities as it goes. Each later constraint sees the effects of earlier impulses. The solver integrates positions after the sweeps.</p>
+            <p>Temporal Gauss–Seidel (TGS) <a href="https://nvidia-omniverse.github.io/PhysX/physx/5.8.0/docs/Simulation.html">divides the step into internal substeps</a>, one per position iteration. Each pass advances the internal poses, so the next pass can account for motion since the start of the step. At 700 Hz with four position iterations, those intervals are about 0.357 ms. The leg controller still gets one torque update per 1.429 ms physics step. That distinction matters when comparing a stiff ankle across solvers.</p>
+          </section>
+
+          <section id="footfall">
+            <h2>The 531 N peak between samples</h2>
+            <p>We started A1 from its bent-knee reset pose on Test Floor, with its physical arms enabled, and requested 0.5 m/s straight ahead for ten simulated seconds. The pelvis advanced 4.839 m. We recorded all 7,000 physics steps, summing the upward normal forces separately under each foot.</p>
+            <p>At 820 ms, the two feet carried 265.7 N between them. Just 8.57 ms later, the left carried 151.47 N and the right 379.75 N. The combined load reached <strong>531.2 N</strong>, about 2.39 times A1’s weight. At 840 ms it was down to 359.5 N. A logger reading every 20 ms from time zero misses the peak entirely.</p>
+            <figure class="technical-figure" id="force-chart" hidden>
+              <div class="force-panel">
+                <div class="force-heading">
+                  <strong>Vertical ground reaction</strong>
+                  <span>Both feet · N</span>
+                </div>
+                <div class="force-legend">
+                  <span>700 Hz <b>531.2 N</b></span>
+                  <span>50 Hz <output id="sample-peak" for="sample-offset"></output></span>
+                </div>
+                <div class="force-plot">
+                  <div class="force-scale" aria-hidden="true"><span>600</span><span>400</span><span>200</span><span>0</span></div>
+                  <svg viewBox="0 0 112 600" preserveAspectRatio="none" role="img" aria-label="Total upward force over 160 milliseconds. The 700 Hz curve peaks sharply at 828.57 milliseconds. Dots mark the 50 Hz samples.">
+                    <path d="M0 0H112 M0 200H112 M0 400H112 M0 600H112"></path>
+                    <polyline id="force-trace"></polyline>
+                    <polyline id="sample-trace"></polyline>
+                    <path id="sample-dots"></path>
+                  </svg>
+                  <div class="force-times" aria-hidden="true"><span>760</span><span>800</span><span>840</span><span>880</span><span>920</span></div>
+                </div>
+                <p class="time-unit">Time from reset (ms)</p>
+                <label class="offset-label" for="sample-offset">First sample offset <output id="offset-ms" for="sample-offset"></output></label>
+                <input id="sample-offset" type="range" min="0" max="13" step="1" value="0" aria-describedby="offset-hint">
+              </div>
+              <figcaption id="offset-hint">Shift the first sample by six physics steps (8.57 ms) to capture the peak. The readouts show the maximum in this 160 ms window. Only the sampling times change. The simulated walk stays identical.</figcaption>
+            </figure>
+            <p>Across the full ten seconds, keeping every fourteenth sample from time zero gives a maximum of 401.1 N, 24.5% below the full-rate peak. Yet the mean changes only from 222.4 N to 222.7 N. Two reports can agree on average support and disagree sharply on the load at touchdown.</p>
+            <p>Another check is vertical impulse, the sum of force times step duration. The left and right feet supplied 1,131.6 and 1,092.8 N·s respectively. Together they supplied 2,224.4 N·s against 2,226.9 N·s from gravity. The net impulse was −2.49 N·s. At the end of the run the centre of mass was moving down at 0.109 m/s, a momentum change of −2.47 kg·m/s. The two calculations agree to within 0.02 N·s.</p>
+            <details class="trace-method">
+              <summary>How to reproduce the measurement</summary>
+              <p>Use the <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/tools/test_android.html">A1 walking test</a> setup at revision 84203a2. Load the empty plane with spawn <code>[0, 0, 0]</code> and no neighbouring robots. Call <code>policy.step({ forward: 0.5, turn: 0 })</code> 500 times from reset. Keep the built-in acceleration ramp and include the first second.</p>
+              <p>Instrument the <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/policy.js#L211-L222">inner loop</a> at every <code>mj_step</code>. Save the time immediately before the step. Immediately afterwards, call <code>mj_contactForce</code> for each floor–foot contact. In this run the floor is the first geometry and the normal points up, so component zero of each contact-frame wrench gives the upward load. Sum by <code>left_foot</code> and <code>right_foot</code>. For a slope, rotate the force into world coordinates before taking the vertical component.</p>
+              <p>As a cross-check, both feet together matched the vertical free-base constraint force <code>qfrc_constraint[2]</code> within 10⁻⁹ N at every step. This check relies on the floor being the only external contact. The CSV rounds each foot to four decimal places. For the 50 Hz comparison, keep rows whose step index is divisible by 14, without filtering.</p>
+            </details>
+            <p class="spec-sources"><a href="a1-footfall.csv?v=e7927ba2fd1a" download>Download the 7,000-step force trace (CSV)</a></p>
+          </section>
+
+          <section id="robots">
+            <h2>When two robots meet</h2>
+            <p>There are two reasons a robot might stop short of a neighbour. Asimov Sim <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/main.js#L597-L613">advances the active robot</a> and treats the others as parked obstacles. In policy mode each parked robot has a capsule at a prescribed pose. The active robot has an extra collision capsule at the pelvis, filtered for encounters with those obstacles.</p>
+            <p>Before MuJoCo solves any contact, the <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/policy.js#L162-L182">approach limiter</a> projects the gap onto the intended path. At 95 mm of remaining clearance it caps the requested speed at <code>0.095 / 0.38 = 0.25 m/s</code>. This reduces the command ahead of contact. If the robot still drifts into the capsule, the solver generates a reaction on the moving robot. The parked one stays in place.</p>
+            <p>To reproduce that encounter in Isaac Sim, give the neighbour a kinematic capsule and run the same braking rule. To study a shove, give both robots free bases, enable mutual collisions and advance both articulations in one physics scene. Now both can recoil. Comparing the stopping distances of those two experiments would mix the effects of braking, obstacle mobility and the contact solver.</p>
+          </section>
+
+          <section id="comparison">
+            <h2>How to run a matched test in Isaac Sim</h2>
+            <p>We haven’t run the same walk in Isaac Sim. The following tests isolate the differences one at a time. Start with the simplest system that can reproduce the discrepancy.</p>
+            <ol class="test-sequence">
+              <li><strong>Check geometry with a probe.</strong> Start with an unbounded plane at zero height, as in MuJoCo’s <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/environment.js#L204-L222">Test Floor</a>. Its 14 m painted square has no physical edge. For the room test, use the 47 boxes and a ground plane 315 mm below the floor. Sweep a small probe across a table leg at 200 mm, then across the tabletop at 400 mm. Compare the first contact positions, accounting for the probe radius and the engines’ contact margins.</li>
+              <li><strong>Drop one sole.</strong> Give a free body the same mass, inertia and shoe collider in both scenes. Release its lower face 20 mm above the plane from rest. Under 9.81 m/s² gravity, ideal free fall takes about 64 ms and reaches 0.626 m/s. Record when contact first appears, when force first rises and where the body settles. A reported contact can precede a measurable load.</li>
+              <li><strong>Load and twist the sole.</strong> Apply a known vertical load, ramp a horizontal force until sustained slip, then repeat with a yaw torque. Record displacement and rotation against applied load. A foot that passes the sliding test can still pivot too easily during a turn.</li>
+              <li><strong>Replay a short torque sequence.</strong> Match each link’s centre of mass, inertia axes, joint frames, armature, damping, limits and initial velocities. Replay identical joint efforts from the same pose before enabling feedback. Include any external assistance. Asimov Sim’s <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/luna-policy.js#L139-L169">LimX Luna</a> and <a href="https://github.com/robot-ltd/asimov-sim/blob/84203a24e8275fff9c807912fa757668a57d83e6/public/js/joint-walking.js#L400-L429">IIT ergoCub</a> controllers apply bounded forces and torques directly to the base. A1 balances through joint torques and contact alone.</li>
+              <li><strong>Close the loop and collect impulses.</strong> Restore the same observation timing and controller state. Sum the vertical components of Isaac Sim’s <a href="https://docs.isaacsim.omniverse.nvidia.com/6.3.0/sensors/isaacsim_sensors_physics_contact.html">raw contact impulses</a> on the feet, counting each pair once. Divide by the physics step duration for a step-average force. Compare impulse per stance, foot slip during stance and pelvis pitch over matching time windows. Repeat with a smaller step while holding the controller periods fixed.</li>
+            </ol>
+            <p>If a foot catches the table leg in only one scene, inspect the colliders first. If the feet agree on where they landed and how much impulse they delivered, yet the reported peak differs by a quarter, check the sampling clock. In the A1 trace above, that difference came from the logger alone.</p>
+          </section>
+
+          <a class="read-link" href="../../">Open Asimov Sim <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="blog-shell blog-footer">
+    <div class="footer-brand"><img src="../../assets/as-watermark.svg" alt="" width="26" height="18"> <span>Asimov Sim by <strong>ROBOT LTD</strong></span></div>
+    <nav aria-label="Project links"><a href="../">All posts</a><a href="../../THIRD-PARTY.txt">Credits and licenses</a></nav>
+  </footer>
+</body>
+</html>
